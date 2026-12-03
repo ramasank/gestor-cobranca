@@ -1,0 +1,904 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { BotaoWhatsApp } from "@/components/acoes-mensagem";
+import { BotaoContato } from "@/components/painel-contato";
+import { Aviso, Botao, Card, CardHeader, Campo, TipoBadge, botao, campo, cx } from "@/components/ui";
+import {
+  type EntradaProposta,
+  type Fatura,
+  type FaturaCalculada,
+  type Opcao,
+  calcularFaturas,
+  cobrancaEquipamento,
+  cobrancaMultaFidelidade,
+  multaFidelidade,
+  simularProposta,
+  somar,
+  somenteCobrar,
+  textoDesconto,
+  textoLimiteParcelas,
+} from "@/lib/regras/calculo";
+import { br } from "@/lib/regras/datas";
+import { lerValor, money, pct } from "@/lib/regras/dinheiro";
+import { type ClienteCarregado, type ExtraPedido, buscarCliente, fecharAcordo } from "./actions";
+
+/** 217.66 → "217,66" para preencher campos */
+const paraCampo = (v: number) => v.toFixed(2).replace(".", ",");
+
+/** Cobranças novas da tela, com os mesmos ids que o servidor vai usar ("nova-1"...). */
+function montarExtras(extras: ExtraPedido[], dados: ClienteCarregado): Fatura[] {
+  return extras.flatMap((e, i): Fatura[] => {
+    const ct = dados.cliente.contratos.find((c) => c.numero === e.contrato);
+    if (!ct) return [];
+    const id = `nova-${i + 1}`;
+    if (e.tipo === "Equipamento") return [cobrancaEquipamento(id, e, dados.hoje)];
+    const f = cobrancaMultaFidelidade(id, ct, dados.hoje, dados.regras);
+    return f ? [f] : [];
+  });
+}
+
+export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
+  const router = useRouter();
+  const [doc, setDoc] = useState(docInicial);
+  const [buscando, iniciarBusca] = useTransition();
+  const [erroBusca, setErroBusca] = useState("");
+  const [naoEncontrado, setNaoEncontrado] = useState(false);
+  const [dados, setDados] = useState<ClienteCarregado | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [extras, setExtras] = useState<ExtraPedido[]>([]);
+  const [etapa, setEtapa] = useState<1 | 2>(1);
+
+  const [opcao, setOpcao] = useState<Opcao>("parc");
+  const [entrada, setEntrada] = useState("");
+  const [parcelas, setParcelas] = useState(1);
+  const [customTipo, setCustomTipo] = useState<"parc" | "quit">("parc");
+  const [customEntrada, setCustomEntrada] = useState("");
+  const [customParcelas, setCustomParcelas] = useState(1);
+  const [quitacao, setQuitacao] = useState("");
+  const [motivo, setMotivo] = useState("");
+
+  const [fechando, iniciarFechar] = useTransition();
+  const [erroFechar, setErroFechar] = useState("");
+  const [copiado, setCopiado] = useState("");
+
+  function buscar(documento = doc) {
+    setErroBusca("");
+    setNaoEncontrado(false);
+    iniciarBusca(async () => {
+      const r = await buscarCliente(documento);
+      if (r.tipo === "erro") {
+        setErroBusca(r.mensagem);
+        setDados(null);
+      } else if (r.tipo === "naoEncontrado") {
+        setNaoEncontrado(true);
+        setDados(null);
+      } else {
+        setDados(r.dados);
+        setSel(new Set(r.dados.faturas.map((f) => f.id)));
+        setExtras([]);
+        setEtapa(1);
+        setErroFechar("");
+      }
+    });
+  }
+
+  // Veio de Inadimplentes/Avisos/Histórico com o cliente: já busca.
+  const buscouInicial = useRef(false);
+  useEffect(() => {
+    if (docInicial && !buscouInicial.current) {
+      buscouInicial.current = true;
+      buscar(docInicial);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [docInicial]);
+
+  const novas = useMemo(() => (dados ? calcularFaturas(montarExtras(extras, dados), dados.hoje, dados.regras) : []), [dados, extras]);
+  const escolhidas = useMemo(() => (dados ? [...dados.faturas.filter((f) => sel.has(f.id)), ...novas] : []), [dados, sel, novas]);
+  const soCobrar = dados ? somenteCobrar([...dados.faturas, ...novas], dados.regras) : false;
+
+  const entradaProposta: EntradaProposta = {
+    opcao,
+    entrada: lerValor(entrada),
+    parcelas,
+    customTipo,
+    customEntrada: lerValor(customEntrada),
+    customParcelas,
+    quitacao: lerValor(quitacao),
+    motivo,
+    quebraRecente: !!dados?.quebra,
+  };
+  const sim = dados ? simularProposta(escolhidas, dados.hoje, dados.regras, entradaProposta) : null;
+
+  function irParaEtapa2() {
+    if (!dados || !sim) return;
+    setOpcao("parc");
+    setEntrada(paraCampo(sim.entradaMin));
+    setCustomEntrada(paraCampo(sim.entradaMin));
+    setQuitacao(paraCampo(sim.desconto.valor));
+    setParcelas(1);
+    setCustomParcelas(1);
+    setMotivo("");
+    setErroFechar("");
+    setEtapa(2);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function fechar() {
+    if (!dados) return;
+    setErroFechar("");
+    iniciarFechar(async () => {
+      const r = await fecharAcordo({
+        clienteId: dados.cliente.id,
+        faturaIds: escolhidas.filter((f) => !f.nova).map((f) => f.id),
+        extras,
+        opcao,
+        entrada: lerValor(entrada),
+        parcelas,
+        customTipo,
+        customEntrada: lerValor(customEntrada),
+        customParcelas,
+        quitacao: lerValor(quitacao),
+        motivo,
+      });
+      if (r.tipo === "erro") setErroFechar(r.mensagem);
+      else router.push(r.pendente ? `/aprovacoes?nova=${r.codigo}` : `/historico/${r.codigo}?novo=1`);
+    });
+  }
+
+  async function copiar(texto: string, aviso: string) {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(aviso);
+    } catch {
+      setCopiado("Não foi possível copiar aqui. Selecione o texto e copie manualmente.");
+    }
+    setTimeout(() => setCopiado(""), 4000);
+  }
+
+  return (
+    <>
+      <Passos etapa={etapa} />
+
+      {etapa === 1 && (
+        <>
+          <Card className="p-6">
+            <h2 className="text-[15px] font-semibold">Buscar cliente</h2>
+            <form
+              className="mt-4 flex flex-wrap items-end gap-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                buscar();
+              }}
+            >
+              <div className="min-w-64 flex-1">
+                <Campo rotulo="CPF ou CNPJ" dica="Com ou sem pontuação.">
+                  <input value={doc} onChange={(e) => setDoc(e.target.value)} inputMode="numeric" autoFocus className={campo} />
+                </Campo>
+              </div>
+              <Botao type="submit" disabled={buscando} className="mb-[22px]">
+                {buscando ? "Buscando…" : "Buscar cliente"}
+              </Botao>
+            </form>
+            {erroBusca && <Aviso tipo="erro" className="mt-3">{erroBusca}</Aviso>}
+            {naoEncontrado && (
+              <Aviso tipo="alerta" className="mt-3">
+                Nenhum cliente encontrado com o documento {doc}. Confira os números.
+              </Aviso>
+            )}
+            {process.env.NODE_ENV !== "production" && !dados && (
+              <p className="mt-3 text-xs text-slate-500">
+                Exemplos da demonstração: 123.456.789-09 · 987.654.321-00 (bloqueado, quebra recente) · 12.345.678/0001-90 · 111.444.777-35
+                (débitos antigos) · 333.222.111-00 (1 fatura pequena)
+              </p>
+            )}
+          </Card>
+
+          {dados && (
+            <>
+              <ResumoCliente dados={dados} />
+              <TabelaFaturas
+                dados={dados}
+                novas={novas}
+                sel={sel}
+                setSel={setSel}
+                maisAntigaId={sim?.desconto.maisAntiga?.id ?? null}
+                remover={(id) => setExtras(extras.filter((_, i) => `nova-${i + 1}` !== id))}
+              />
+              <AdicionarCobranca dados={dados} jaTemMulta={extras.filter((e) => e.tipo === "Multa fidelidade").map((e) => e.contrato)} adicionar={(e) => setExtras([...extras, e])} />
+              {soCobrar ? (
+                <Aviso tipo="alerta">
+                  Cliente com só 1 fatura em atraso, de {money(dados.faturas[0].valor)} (até {money(dados.regras.minUma)}): não
+                  formalizamos negociação. Oriente o pagamento da fatura atualizada ({money(dados.faturas[0].total)}). Se houver
+                  equipamento ou multa de fidelidade a cobrar, adicione acima e a negociação é liberada.
+                </Aviso>
+              ) : dados.faturas.length === 0 && novas.length === 0 ? (
+                <Aviso tipo="ok">Este cliente não tem faturas em aberto.</Aviso>
+              ) : (
+                <div className="flex justify-end">
+                  <Botao onClick={irParaEtapa2} disabled={escolhidas.length === 0}>
+                    Continuar para condições →
+                  </Botao>
+                </div>
+              )}
+            </>
+          )}
+        </>
+      )}
+
+      {etapa === 2 && dados && sim && (
+        <>
+          <p className="-mt-2 text-sm text-slate-500">
+            {dados.cliente.nome} · {sim.composicao} · total atualizado <strong className="text-slate-900">{money(sim.total)}</strong>
+          </p>
+
+          <div className="grid gap-4 lg:grid-cols-3">
+            <CartaoOpcao ativo={opcao === "parc"} cor="blue" onClick={() => setOpcao("parc")} titulo="Opção 1 · Parcelado">
+              <div className="text-2xl font-bold">
+                {money(lerValor(entrada) || 0)} + {Math.min(parcelas, sim.maxParcelas)}x
+              </div>
+              <div className="text-xs text-slate-500">entrada no PIX, parcelas no boleto</div>
+            </CartaoOpcao>
+            <CartaoOpcao ativo={opcao === "vista"} cor="emerald" onClick={() => setOpcao("vista")} titulo="Opção 2 · À vista com desconto">
+              <div className="text-2xl font-bold">{money(sim.desconto.valor)}</div>
+              <div className="text-xs text-slate-500">{pct(sim.desconto.pctEfetivo)} de desconto · PIX</div>
+            </CartaoOpcao>
+            <CartaoOpcao ativo={opcao === "custom"} cor="orange" onClick={() => setOpcao("custom")} titulo="Opção 3 · Personalizada">
+              <div className="text-base font-semibold">Entrada menor ou quitação</div>
+              <div className="text-xs text-slate-500">
+                Alçada: entrada ≥ {pct(dados.regras.alcEnt)} ou desconto ≤ {pct(dados.regras.alcQuit)}
+              </div>
+            </CartaoOpcao>
+          </div>
+
+          <Card className="p-6">
+            <h2 className="text-[15px] font-semibold">Condições</h2>
+
+            {opcao === "parc" && (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Campo rotulo={`Entrada no PIX (mín. ${pct(dados.regras.entPct)} = ${money(sim.entradaMin)})`}>
+                  <input value={entrada} onChange={(e) => setEntrada(e.target.value)} inputMode="decimal" className={campo} />
+                </Campo>
+                <Campo rotulo="Parcelas no boleto">
+                  <SelectParcelas max={sim.maxParcelas} valor={parcelas} onChange={setParcelas} />
+                </Campo>
+              </div>
+            )}
+
+            {opcao === "vista" && (
+              <p className="mt-3 text-sm text-slate-700">
+                Pagamento único de <strong>{money(sim.desconto.valor)}</strong> no PIX até {br(sim.plano[0].vencimento)}.
+              </p>
+            )}
+
+            {opcao === "custom" && (
+              <div className="mt-4 flex flex-col gap-4">
+                <div className="flex gap-2" role="radiogroup" aria-label="Tipo de proposta personalizada">
+                  {(
+                    [
+                      ["parc", "Entrada menor + parcelas"],
+                      ["quit", "Quitação com desconto"],
+                    ] as const
+                  ).map(([v, r]) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="radio"
+                      aria-checked={customTipo === v}
+                      onClick={() => setCustomTipo(v)}
+                      className={cx(
+                        "h-10 rounded-full px-4 text-[13px] font-semibold",
+                        customTipo === v ? "border-2 border-orange-700 bg-orange-50 text-orange-900" : "border border-slate-200 bg-white text-slate-600",
+                      )}
+                    >
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                {customTipo === "parc" ? (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Campo rotulo="Entrada no PIX" dica={`${pct(sim.pctPersonalizada)} do total`}>
+                      <input value={customEntrada} onChange={(e) => setCustomEntrada(e.target.value)} inputMode="decimal" className={campo} />
+                    </Campo>
+                    <Campo rotulo="Parcelas no boleto">
+                      <SelectParcelas max={sim.maxParcelas} valor={customParcelas} onChange={setCustomParcelas} />
+                    </Campo>
+                  </div>
+                ) : (
+                  <Campo
+                    rotulo="Valor da quitação (PIX)"
+                    dica={`Desconto de ${money(Math.max(0, sim.total - (lerValor(quitacao) || 0)))} (${pct(sim.pctPersonalizada)})`}
+                  >
+                    <input value={quitacao} onChange={(e) => setQuitacao(e.target.value)} inputMode="decimal" className={cx(campo, "sm:max-w-xs")} />
+                  </Campo>
+                )}
+                <Campo rotulo="Motivo (fica no registro)">
+                  <textarea value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={1000} className={cx(campo, "h-auto py-2")} />
+                </Campo>
+                <Aviso tipo={sim.dentroAlcada ? "ok" : "alerta"}>{sim.alcadaTexto}</Aviso>
+              </div>
+            )}
+
+            <div className="mt-4 flex flex-col gap-2">
+              {opcao !== "vista" && <Aviso>{textoLimiteParcelas(dados.hoje, dados.regras)}</Aviso>}
+              {opcao !== "custom" && <Aviso>Desconto à vista: {textoDesconto(sim.desconto, dados.hoje, dados.regras)}</Aviso>}
+              {sim.erro && (
+                <Aviso tipo="alerta">
+                  {sim.erro}
+                  {sim.podeConverter && (
+                    <button
+                      type="button"
+                      className="ml-2 font-semibold underline underline-offset-2"
+                      onClick={() => {
+                        setOpcao("custom");
+                        setCustomTipo("parc");
+                        setCustomEntrada(entrada);
+                        setCustomParcelas(parcelas);
+                      }}
+                    >
+                      Gerar proposta personalizada
+                    </button>
+                  )}
+                </Aviso>
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              titulo="Pagamentos"
+              sub="Entrada no PIX vence na validade da proposta; boletos no último dia de cada mês."
+            />
+            <ul className="divide-y divide-slate-100 text-sm">
+              {sim.plano.map((p) => (
+                <li key={p.ordem} className="tabular flex flex-wrap justify-between gap-2 px-5 py-2.5">
+                  <span>
+                    <strong>{p.rotulo}</strong> · {p.forma}
+                  </span>
+                  <span>
+                    vence {br(p.vencimento)} · <strong>{money(p.valor)}</strong>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+
+          <Card className="p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-[15px] font-semibold">Mensagem para o cliente</h2>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={botao("secundario", "h-9 px-3.5 text-xs")} onClick={() => copiar(sim.mensagem, "Mensagem copiada.")}>
+                  Copiar mensagem
+                </button>
+                <BotaoWhatsApp
+                  fone={dados.cliente.telefone}
+                  texto={sim.mensagem}
+                  clienteId={dados.cliente.id}
+                  clienteNome={dados.cliente.nome}
+                  resultado="Proposta enviada"
+                  nota={`${sim.condicao} · total ${money(sim.total)}`}
+                  rotulo="Enviar no WhatsApp"
+                />
+              </div>
+            </div>
+            <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3.5 text-sm leading-relaxed text-emerald-950">{sim.mensagem}</p>
+          </Card>
+
+          <Detalhamento faturas={escolhidas} desconto={textoDesconto(sim.desconto, dados.hoje, dados.regras)} vista={sim.desconto.valor} copiar={copiar} hoje={dados.hoje} />
+
+          {copiado && (
+            <p role="status" className="fixed bottom-5 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">
+              {copiado}
+            </p>
+          )}
+
+          {erroFechar && <Aviso tipo="erro">{erroFechar}</Aviso>}
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Botao variante="secundario" onClick={() => setEtapa(1)}>
+              ← Voltar
+            </Botao>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="text-xs text-slate-500">
+                {opcao === "custom"
+                  ? sim.dentroAlcada
+                    ? "Fecha na alçada do atendimento"
+                    : "Vai para Aprovações do financeiro"
+                  : opcao === "parc"
+                    ? `Gera 1 PIX (entrada até ${br(sim.plano[0].vencimento)}) + ${sim.parcelas} boleto(s)`
+                    : `Gera 1 PIX de ${money(sim.desconto.valor)} até ${br(sim.plano[0].vencimento)}`}
+              </span>
+              <Botao variante={sim.vaiParaAprovacao ? "alerta" : "sucesso"} onClick={fechar} disabled={!!sim.erro || fechando}>
+                {fechando ? "Gravando…" : sim.vaiParaAprovacao ? "Enviar para aprovação" : "Fechar acordo"}
+              </Botao>
+            </div>
+          </div>
+        </>
+      )}
+    </>
+  );
+}
+
+function Passos({ etapa }: { etapa: 1 | 2 }) {
+  const bolinha = (n: 1 | 2) =>
+    cx(
+      "grid size-7 place-items-center rounded-full text-xs font-semibold",
+      etapa === n ? "bg-blue-700 text-white" : etapa > n ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600",
+    );
+  return (
+    <ol className="flex items-center gap-2.5 text-xs font-semibold" aria-label="Etapas">
+      <li className="flex items-center gap-2.5" aria-current={etapa === 1 ? "step" : undefined}>
+        <span className={bolinha(1)}>{etapa > 1 ? "✓" : "1"}</span>
+        <span className={etapa === 1 ? "" : "text-slate-500"}>Cliente e faturas</span>
+      </li>
+      <li aria-hidden="true" className={cx("h-px min-w-6 flex-1", etapa > 1 ? "bg-emerald-300" : "bg-slate-200")} />
+      <li className="flex items-center gap-2.5" aria-current={etapa === 2 ? "step" : undefined}>
+        <span className={bolinha(2)}>2</span>
+        <span className={etapa === 2 ? "" : "text-slate-500"}>Condições e mensagem</span>
+      </li>
+    </ol>
+  );
+}
+
+function ResumoCliente({ dados }: { dados: ClienteCarregado }) {
+  const { cliente, historico, quebra } = dados;
+  const iniciais = cliente.nome
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+  return (
+    <>
+      <Card className="flex flex-wrap items-center gap-5 border-emerald-200 bg-emerald-50 p-5">
+        <div aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-white font-bold text-emerald-700">
+          {iniciais}
+        </div>
+        <div className="min-w-52 flex-1">
+          <div className="text-sm font-bold">{cliente.nome}</div>
+          <div className="mt-0.5 text-xs text-slate-600">
+            {cliente.documento} · {cliente.telefone || "sem telefone"}
+          </div>
+        </div>
+        <div className="text-xs">
+          <div className="text-slate-500">Contratos</div>
+          <div className="font-semibold">{cliente.contratos.map((c) => c.numero).join(", ") || "—"}</div>
+        </div>
+        <div className="text-xs">
+          <div className="text-slate-500">Acesso</div>
+          <div className={cx("font-semibold", cliente.bloqueado ? "text-rose-800" : "text-emerald-700")}>
+            {cliente.bloqueado ? "Bloqueado" : "Liberado"}
+          </div>
+        </div>
+        <div className="text-xs">
+          <div className="text-slate-500">Histórico</div>
+          <div className="font-semibold">{historico.resumo}</div>
+          {historico.ultimo && <div className="mt-0.5 text-slate-500">{historico.ultimo}</div>}
+        </div>
+        <BotaoContato
+          clienteId={cliente.id}
+          clienteNome={cliente.nome}
+          resumo={`${cliente.documento} · ${historico.resumo} · acesso ${cliente.bloqueado ? "bloqueado" : "liberado"}`}
+          rotulo="Registrar contato"
+        />
+      </Card>
+      {(quebra || historico.emAndamento) && (
+        <Aviso tipo="alerta">
+          {quebra && (
+            <>
+              <strong>Atenção:</strong> o acordo {quebra.codigo} teve parcela em atraso em {br(quebra.atrasoEm)}
+              {quebra.status === "Em atraso" ? " e segue em atraso" : ""}. Proposta personalizada vai direto para o financeiro.{" "}
+            </>
+          )}
+          {historico.emAndamento && (
+            <>
+              Já existe o acordo{" "}
+              <Link className="font-semibold underline" href={`/historico/${historico.emAndamento.codigo}`}>
+                {historico.emAndamento.codigo}
+              </Link>{" "}
+              ({historico.emAndamento.status}) em andamento para este cliente.
+            </>
+          )}
+        </Aviso>
+      )}
+    </>
+  );
+}
+
+function TabelaFaturas({
+  dados,
+  novas,
+  sel,
+  setSel,
+  maisAntigaId,
+  remover,
+}: {
+  dados: ClienteCarregado;
+  novas: FaturaCalculada[];
+  sel: Set<string>;
+  setSel: (s: Set<string>) => void;
+  maisAntigaId: string | null;
+  remover: (id: string) => void;
+}) {
+  const todas = [...dados.faturas, ...novas];
+  const grupos: { titulo: string; sub: string; faturas: FaturaCalculada[] }[] = [];
+  for (const c of dados.cliente.contratos) {
+    const l = todas.filter((f) => f.contrato === c.numero);
+    if (l.length) grupos.push({ titulo: `Contrato ${c.numero}`, sub: [c.plano, c.local].filter(Boolean).join(" · "), faturas: l });
+  }
+  const conhecidos = new Set(dados.cliente.contratos.map((c) => c.numero));
+  const soltas = todas.filter((f) => !f.contrato || !conhecidos.has(f.contrato));
+  if (soltas.length) grupos.push({ titulo: "Sem contrato vinculado", sub: "acordos anteriores, taxas avulsas", faturas: soltas });
+
+  const incluida = (f: FaturaCalculada) => !!f.nova || sel.has(f.id);
+  const escolhidas = todas.filter(incluida);
+  const alternar = (ids: string[], marcar: boolean) => {
+    const n = new Set(sel);
+    ids.forEach((id) => (marcar ? n.add(id) : n.delete(id)));
+    setSel(n);
+  };
+  const anoAtual = Number(dados.hoje.slice(0, 4));
+
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader
+        titulo="Contratos e débitos em aberto"
+        sub={`Atualizado em ${br(dados.hoje)} · juros de ${pct(dados.regras.juros)} a.m. proporcional + multa de ${pct(dados.regras.multa)}`}
+        acoes={
+          <button
+            type="button"
+            className={botao("secundario", "h-9 px-3 text-xs text-blue-700")}
+            onClick={() => alternar(dados.faturas.map((f) => f.id), true)}
+          >
+            Selecionar todas
+          </button>
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="tabular w-full min-w-[960px] border-collapse text-[13px] [&_td.text-right]:whitespace-nowrap">
+          <thead>
+            <tr className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600">
+              <th className="w-10 px-5 py-2.5">
+                <span className="sr-only">Incluir</span>
+              </th>
+              <th className="px-3 py-2.5">Débito</th>
+              <th className="px-3 py-2.5">Vencimento</th>
+              <th className="px-3 py-2.5">Dias</th>
+              <th className="px-3 py-2.5 text-right">Original</th>
+              <th className="px-3 py-2.5 text-right">Juros</th>
+              <th className="px-3 py-2.5 text-right">Multa</th>
+              <th className="px-3 py-2.5 text-right">Total</th>
+              <th className="px-5 py-2.5">Ano da fatura</th>
+            </tr>
+          </thead>
+          {grupos.map((g) => {
+            const doIxc = g.faturas.filter((f) => !f.nova);
+            const todasMarcadas = doIxc.length > 0 && doIxc.every((f) => sel.has(f.id));
+            return (
+              <tbody key={g.titulo}>
+                <tr className="border-t border-slate-200 bg-slate-50/60">
+                  <td className="px-5 py-2">
+                    {doIxc.length > 0 && (
+                      <input
+                        type="checkbox"
+                        checked={todasMarcadas}
+                        onChange={() => alternar(doIxc.map((f) => f.id), !todasMarcadas)}
+                        aria-label={`Incluir todas de ${g.titulo}`}
+                        className="size-4"
+                      />
+                    )}
+                  </td>
+                  <td colSpan={8} className="px-3 py-2 text-xs">
+                    <strong>{g.titulo}</strong> <span className="text-slate-500">{g.sub && "· " + g.sub}</span>
+                    <span className="text-slate-500">
+                      {" "}
+                      · {g.faturas.length} débito(s) · {money(somar(g.faturas, "total"))}
+                    </span>
+                  </td>
+                </tr>
+                {g.faturas.map((f) => (
+                  <tr key={f.id} className={cx("border-t border-slate-100", !incluida(f) && "text-slate-400")}>
+                    <td className="px-5 py-2.5">
+                      {f.nova ? (
+                        <button
+                          type="button"
+                          onClick={() => remover(f.id)}
+                          className="text-xs font-semibold text-rose-800 underline underline-offset-2"
+                          aria-label={`Remover ${f.descricao}`}
+                        >
+                          Remover
+                        </button>
+                      ) : (
+                        <input
+                          type="checkbox"
+                          checked={sel.has(f.id)}
+                          onChange={() => alternar([f.id], !sel.has(f.id))}
+                          aria-label={`Incluir ${f.descricao} de ${br(f.vencimento)}`}
+                          className="size-4"
+                        />
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <TipoBadge tipo={f.tipo} />
+                        <span>{f.descricao}</span>
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">{f.nova ? "—" : br(f.vencimento)}</td>
+                    <td className="px-3 py-2.5">
+                      {f.nova ? (
+                        "—"
+                      ) : (
+                        <span className="whitespace-nowrap rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{f.dias} dias</span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2.5 text-right">{money(f.valor)}</td>
+                    <td className="px-3 py-2.5 text-right">{money(f.juros)}</td>
+                    <td className="px-3 py-2.5 text-right">{money(f.multa)}</td>
+                    <td className="px-3 py-2.5 text-right font-semibold">{money(f.total)}</td>
+                    <td className="px-5 py-2.5 text-xs">
+                      {f.nova ? (
+                        <span className="text-slate-500">cobrança nova (sem desconto)</span>
+                      ) : (
+                        <>
+                          {anoAtual - f.idade} · {f.idade === 0 ? "ano atual" : f.idade === 1 ? "1 ano" : `${f.idade} anos`}
+                          {f.id === maisAntigaId && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">define o desconto</span>}
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            );
+          })}
+          <tfoot>
+            <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
+              <td />
+              <td colSpan={3} className="px-3 py-3">
+                Total ({escolhidas.length} de {todas.length})
+              </td>
+              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "valor"))}</td>
+              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "juros"))}</td>
+              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "multa"))}</td>
+              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "total"))}</td>
+              <td />
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </Card>
+  );
+}
+
+function AdicionarCobranca({
+  dados,
+  jaTemMulta,
+  adicionar,
+}: {
+  dados: ClienteCarregado;
+  jaTemMulta: string[];
+  adicionar: (e: ExtraPedido) => void;
+}) {
+  const contratos = dados.cliente.contratos;
+  const [aberto, setAberto] = useState(false);
+  const [tipo, setTipo] = useState<"Equipamento" | "Multa fidelidade">("Equipamento");
+  const [contrato, setContrato] = useState(contratos[0]?.numero ?? "");
+  const [descricao, setDescricao] = useState("Roteador / ONU");
+  const [qtd, setQtd] = useState("1");
+  const [valor, setValor] = useState(paraCampo(dados.regras.equipValor));
+  if (!contratos.length) return null;
+
+  const ct = contratos.find((c) => c.numero === contrato) ?? contratos[0];
+  const q = Math.floor(Number(qtd));
+  const vu = lerValor(valor);
+  let total = 0;
+  let info = "";
+  let ok = false;
+  if (tipo === "Equipamento") {
+    total = Number.isFinite(q * vu) ? Math.round(q * vu * 100) / 100 : 0;
+    ok = q >= 1 && vu > 0 && !!descricao.trim();
+    info = ok ? `${q} × ${money(vu)} = ${money(total)} · ${descricao.trim()} · contrato ${ct.numero}` : "Preencha descrição, quantidade e valor.";
+  } else {
+    const f = multaFidelidade(ct, dados.hoje, dados.regras);
+    total = f.valor;
+    const repetida = jaTemMulta.includes(ct.numero);
+    ok = f.valor > 0 && !repetida;
+    info = repetida
+      ? `A multa fidelidade do contrato ${ct.numero} já foi adicionada.`
+      : `Dados do IXC: ativação ${br(f.ativacao)} · fidelidade de ${ct.fidelidadeMeses} meses, até ${br(f.fim)} · mensalidade ${money(ct.mensalidade)}. ` +
+        (f.restantes > 0
+          ? `Cumpridos ${f.cumpridos} meses até ${br(dados.hoje)}, faltam ${f.restantes}: ${f.restantes} × ${money(ct.mensalidade)} = ${money(f.soma)} × ${pct(dados.regras.fidPct)} = multa de ${money(f.valor)}.`
+          : `Contrato fora da fidelidade desde ${br(f.fim)}: não há multa a cobrar.`);
+  }
+
+  if (!aberto)
+    return (
+      <div>
+        <Botao variante="secundario" onClick={() => setAberto(true)}>
+          + Adicionar cobrança (equipamento ou multa fidelidade)
+        </Botao>
+      </div>
+    );
+
+  return (
+    <Card className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[15px] font-semibold">Adicionar cobrança</h2>
+          <p className="mt-1 text-xs text-slate-500">Cobrança nova entra na negociação sem juros, multa ou desconto.</p>
+        </div>
+        <button type="button" onClick={() => setAberto(false)} className="text-xs text-slate-600 underline underline-offset-2">
+          Fechar
+        </button>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Campo rotulo="Tipo">
+          <select value={tipo} onChange={(e) => setTipo(e.target.value as typeof tipo)} className={campo}>
+            <option>Equipamento</option>
+            <option>Multa fidelidade</option>
+          </select>
+        </Campo>
+        <Campo rotulo="Contrato">
+          <select value={ct.numero} onChange={(e) => setContrato(e.target.value)} className={campo}>
+            {contratos.map((c) => (
+              <option key={c.numero} value={c.numero}>
+                {c.numero} · {c.plano}
+              </option>
+            ))}
+          </select>
+        </Campo>
+        {tipo === "Equipamento" && (
+          <>
+            <Campo rotulo="Equipamento">
+              <input value={descricao} onChange={(e) => setDescricao(e.target.value)} maxLength={200} className={campo} />
+            </Campo>
+            <div className="grid grid-cols-2 gap-3">
+              <Campo rotulo="Quantidade">
+                <input value={qtd} onChange={(e) => setQtd(e.target.value)} inputMode="numeric" className={campo} />
+              </Campo>
+              <Campo rotulo="Valor unitário">
+                <input value={valor} onChange={(e) => setValor(e.target.value)} inputMode="decimal" className={campo} />
+              </Campo>
+            </div>
+          </>
+        )}
+      </div>
+      <Aviso tipo={ok ? "info" : "alerta"} className="mt-4">
+        {info}
+      </Aviso>
+      <div className="mt-4">
+        <Botao
+          disabled={!ok}
+          onClick={() => {
+            adicionar(
+              tipo === "Equipamento"
+                ? { tipo, contrato: ct.numero, descricao: descricao.trim(), qtd: q, valorUnitario: vu }
+                : { tipo, contrato: ct.numero },
+            );
+            setAberto(false);
+          }}
+        >
+          Adicionar à negociação · {money(total)}
+        </Botao>
+      </div>
+    </Card>
+  );
+}
+
+function CartaoOpcao({
+  ativo,
+  cor,
+  titulo,
+  onClick,
+  children,
+}: {
+  ativo: boolean;
+  cor: "blue" | "emerald" | "orange";
+  titulo: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const borda = { blue: "border-blue-700", emerald: "border-emerald-700", orange: "border-orange-700" }[cor];
+  const texto = { blue: "text-blue-700", emerald: "text-emerald-700", orange: "text-orange-700" }[cor];
+  return (
+    <button
+      type="button"
+      aria-pressed={ativo}
+      onClick={onClick}
+      className={cx("flex flex-col gap-2 rounded-xl bg-white p-5 text-left", ativo ? `border-2 ${borda}` : "border border-slate-200 hover:border-slate-300")}
+    >
+      <span className={cx("text-[11px] font-bold uppercase tracking-[0.08em]", texto)}>{titulo}</span>
+      {children}
+    </button>
+  );
+}
+
+function SelectParcelas({ max, valor, onChange }: { max: number; valor: number; onChange: (n: number) => void }) {
+  return (
+    <select value={Math.min(valor, max)} onChange={(e) => onChange(Number(e.target.value))} className={campo}>
+      {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+        <option key={n} value={n}>
+          {n} {n > 1 ? "parcelas" : "parcela"}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function Detalhamento({
+  faturas,
+  desconto,
+  vista,
+  copiar,
+  hoje,
+}: {
+  faturas: FaturaCalculada[];
+  desconto: string;
+  vista: number;
+  copiar: (t: string, aviso: string) => void;
+  hoje: string;
+}) {
+  const tsv = [
+    ["Tipo", "Contrato", "Descrição", "Vencimento", "Dias", "Original", "Juros", "Multa", "Total"].join("\t"),
+    ...faturas.map((f) =>
+      [f.tipo, f.contrato ?? "Sem contrato", f.descricao, br(f.vencimento), f.dias, money(f.valor), money(f.juros), money(f.multa), money(f.total)].join("\t"),
+    ),
+    ["Total", "", "", "", "", money(somar(faturas, "valor")), money(somar(faturas, "juros")), money(somar(faturas, "multa")), money(somar(faturas, "total"))].join("\t"),
+    `Desconto à vista: ${desconto} · À vista: ${money(vista)}`,
+  ].join("\n");
+  return (
+    <Card className="overflow-hidden">
+      <CardHeader
+        titulo="Detalhamento do cálculo"
+        sub={`Data de atualização: ${br(hoje)} · Desconto à vista: ${desconto}`}
+        acoes={
+          <button type="button" className={botao("secundario", "h-9 px-3.5 text-xs")} onClick={() => copiar(tsv, "Tabela copiada — cole na planilha.")}>
+            Copiar tabela
+          </button>
+        }
+      />
+      <div className="overflow-x-auto">
+        <table className="tabular w-full min-w-[820px] border-collapse text-[13px] [&_td.text-right]:whitespace-nowrap">
+          <thead>
+            <tr className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600">
+              <th className="px-5 py-2.5">Débito</th>
+              <th className="px-3 py-2.5">Vencimento</th>
+              <th className="px-3 py-2.5">Dias</th>
+              <th className="px-3 py-2.5 text-right">Original</th>
+              <th className="px-3 py-2.5 text-right">Juros</th>
+              <th className="px-3 py-2.5 text-right">Multa</th>
+              <th className="px-5 py-2.5 text-right">Total</th>
+            </tr>
+          </thead>
+          <tbody>
+            {faturas.map((f) => (
+              <tr key={f.id} className="border-t border-slate-100">
+                <td className="px-5 py-2.5">
+                  <span className="text-slate-500">{f.tipo} · {f.contrato ? `contrato ${f.contrato}` : "sem contrato"} · </span>
+                  {f.descricao}
+                </td>
+                <td className="px-3 py-2.5">{f.nova ? "—" : br(f.vencimento)}</td>
+                <td className="px-3 py-2.5">{f.dias}</td>
+                <td className="px-3 py-2.5 text-right">{money(f.valor)}</td>
+                <td className="px-3 py-2.5 text-right">{money(f.juros)}</td>
+                <td className="px-3 py-2.5 text-right">{money(f.multa)}</td>
+                <td className="px-5 py-2.5 text-right">{money(f.total)}</td>
+              </tr>
+            ))}
+            <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
+              <td className="px-5 py-2.5" colSpan={3}>
+                Total · à vista {money(vista)}
+              </td>
+              <td className="px-3 py-2.5 text-right">{money(somar(faturas, "valor"))}</td>
+              <td className="px-3 py-2.5 text-right">{money(somar(faturas, "juros"))}</td>
+              <td className="px-3 py-2.5 text-right">{money(somar(faturas, "multa"))}</td>
+              <td className="px-5 py-2.5 text-right">{money(somar(faturas, "total"))}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Card>
+  );
+}
