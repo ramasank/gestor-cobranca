@@ -3,7 +3,7 @@
 Tudo aqui deve ficar **configurável** até ser decidido.
 
 ## Valores
-- [ ] Percentuais de desconto à vista por idade da fatura mais antiga (hoje 10 / 20 / 30 / 40%). → pegar da planilha de cálculo.
+- [x] Percentuais de desconto à vista pela fatura mais antiga: 10 / 20 / 30 / 40 / 50% (ano atual → 4 anos ou mais), conforme a planilha de cálculo.
 - [ ] Idade conta por **ano de calendário** (2024 em 2026 = 2 anos) ou por **tempo real de atraso**?
 - [ ] Alçada do atendimento: entrada mínima (40%) e desconto máximo na quitação (15%).
 - [ ] Validade da proposta: 3 dias?

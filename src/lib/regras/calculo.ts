@@ -63,7 +63,8 @@ export function percentualDescontoPorIdade(idade: number, r: Regras): number {
   if (idade <= 0) return r.desc0;
   if (idade === 1) return r.desc1;
   if (idade === 2) return r.desc2;
-  return r.desc3;
+  if (idade === 3) return r.desc3;
+  return r.desc4;
 }
 
 export interface DescontoAVista {
@@ -428,6 +429,6 @@ export function textoDesconto(d: DescontoAVista, hoje: Dia, r: Regras): string {
     `${pct(d.pctTabela)} sobre o total` +
     (m ? `, pela fatura mais antiga (${br(m.vencimento)}, ${m.idade === 0 ? "ano atual" : m.idade + (m.idade === 1 ? " ano" : " anos")})` : "") +
     (d.extras > 0 ? "; cobranças novas sem desconto" : "") +
-    ` · tabela: ${y} ${r.desc0}% · ${y - 1} ${r.desc1}% · ${y - 2} ${r.desc2}% · ${y - 3} ou antes ${r.desc3}%`
+    ` · tabela: ${y} ${r.desc0}% · ${y - 1} ${r.desc1}% · ${y - 2} ${r.desc2}% · ${y - 3} ${r.desc3}% · ${y - 4} ou antes ${r.desc4}%`
   );
 }

@@ -2,9 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { Check } from "lucide-react";
 import { BotaoWhatsApp } from "@/components/acoes-mensagem";
 import { BotaoContato } from "@/components/painel-contato";
-import { Aviso, Botao, Card, CardHeader, Campo, TipoBadge, botao, campo, cx } from "@/components/ui";
+import { Aviso, Badge, Botao, Card, CardHeader, Campo, TipoBadge, botao, campo, cx, iniciais } from "@/components/ui";
 import {
   type EntradaProposta,
   type Fatura,
@@ -26,6 +27,13 @@ import { type ClienteCarregado, type ExtraPedido, buscarCliente, fecharAcordo } 
 
 /** 217.66 → "217,66" para preencher campos */
 const paraCampo = (v: number) => v.toFixed(2).replace(".", ",");
+
+/** Faixa de cor pelos dias em atraso: até 30 amarelo, 31 a 60 laranja, acima de 60 vermelho. */
+function corDias(dias: number) {
+  if (dias > 60) return "bg-rose-100 text-rose-800";
+  if (dias > 30) return "bg-orange-100 text-orange-900";
+  return "bg-yellow-100 text-yellow-900";
+}
 
 /** Cobranças novas da tela, com os mesmos ids que o servidor vai usar ("nova-1"...). */
 function montarExtras(extras: ExtraPedido[], dados: ClienteCarregado): Fatura[] {
@@ -163,8 +171,8 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
 
       {etapa === 1 && (
         <>
-          <Card className="p-6">
-            <h2 className="text-[15px] font-semibold">Buscar cliente</h2>
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-base font-semibold text-ink">Buscar cliente</h2>
             <form
               className="mt-4 flex flex-wrap items-end gap-3"
               onSubmit={(e) => {
@@ -252,8 +260,8 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
             </CartaoOpcao>
           </div>
 
-          <Card className="p-6">
-            <h2 className="text-[15px] font-semibold">Condições</h2>
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-base font-semibold text-ink">Condições</h2>
 
             {opcao === "parc" && (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -366,7 +374,7 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
 
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[15px] font-semibold">Mensagem para o cliente</h2>
+              <h2 className="text-base font-semibold text-ink">Mensagem para o cliente</h2>
               <div className="flex flex-wrap gap-2">
                 <button type="button" className={botao("secundario", "h-9 px-3.5 text-xs")} onClick={() => copiar(sim.mensagem, "Mensagem copiada.")}>
                   Copiar mensagem
@@ -388,7 +396,7 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
           <Detalhamento faturas={escolhidas} desconto={textoDesconto(sim.desconto, dados.hoje, dados.regras)} vista={sim.desconto.valor} copiar={copiar} hoje={dados.hoje} />
 
           {copiado && (
-            <p role="status" className="fixed bottom-5 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm text-white shadow-lg">
+            <p role="status" className="fixed bottom-5 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm text-surface shadow-lg">
               {copiado}
             </p>
           )}
@@ -423,19 +431,19 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
 function Passos({ etapa }: { etapa: 1 | 2 }) {
   const bolinha = (n: 1 | 2) =>
     cx(
-      "grid size-7 place-items-center rounded-full text-xs font-semibold",
-      etapa === n ? "bg-blue-700 text-white" : etapa > n ? "bg-emerald-100 text-emerald-700" : "bg-slate-200 text-slate-600",
+      "grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold",
+      etapa === n ? "bg-blue-700 text-white dark:bg-blue-600" : etapa > n ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600",
     );
   return (
-    <ol className="flex items-center gap-2.5 text-xs font-semibold" aria-label="Etapas">
-      <li className="flex items-center gap-2.5" aria-current={etapa === 1 ? "step" : undefined}>
-        <span className={bolinha(1)}>{etapa > 1 ? "✓" : "1"}</span>
-        <span className={etapa === 1 ? "" : "text-slate-500"}>Cliente e faturas</span>
+    <ol className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-sm font-semibold shadow-sm" aria-label="Etapas">
+      <li className="flex items-center gap-3" aria-current={etapa === 1 ? "step" : undefined}>
+        <span className={bolinha(1)}>{etapa > 1 ? <Check aria-hidden="true" className="size-4" /> : "1"}</span>
+        <span className={etapa === 1 ? "text-ink" : "text-ink-faint"}>Cliente e faturas</span>
       </li>
-      <li aria-hidden="true" className={cx("h-px min-w-6 flex-1", etapa > 1 ? "bg-emerald-300" : "bg-slate-200")} />
-      <li className="flex items-center gap-2.5" aria-current={etapa === 2 ? "step" : undefined}>
+      <li aria-hidden="true" className={cx("h-px min-w-8 flex-1", etapa > 1 ? "bg-emerald-400" : "bg-line-strong")} />
+      <li className="flex items-center gap-3" aria-current={etapa === 2 ? "step" : undefined}>
         <span className={bolinha(2)}>2</span>
-        <span className={etapa === 2 ? "" : "text-slate-500"}>Condições e mensagem</span>
+        <span className={etapa === 2 ? "text-ink" : "text-ink-faint"}>Condições e mensagem</span>
       </li>
     </ol>
   );
@@ -443,39 +451,38 @@ function Passos({ etapa }: { etapa: 1 | 2 }) {
 
 function ResumoCliente({ dados }: { dados: ClienteCarregado }) {
   const { cliente, historico, quebra } = dados;
-  const iniciais = cliente.nome
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0])
-    .join("")
-    .toUpperCase();
   return (
     <>
-      <Card className="flex flex-wrap items-center gap-5 border-emerald-200 bg-emerald-50 p-5">
-        <div aria-hidden="true" className="grid size-11 place-items-center rounded-full bg-white font-bold text-emerald-700">
-          {iniciais}
+      <Card className="flex flex-wrap items-center gap-5 p-5">
+        <div
+          aria-hidden="true"
+          className={cx(
+            "grid size-12 shrink-0 place-items-center rounded-full text-sm font-bold",
+            cliente.bloqueado ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800",
+          )}
+        >
+          {iniciais(cliente.nome)}
         </div>
         <div className="min-w-52 flex-1">
-          <div className="text-sm font-bold">{cliente.nome}</div>
-          <div className="mt-0.5 text-xs text-slate-600">
+          <div className="text-base font-bold text-ink">{cliente.nome}</div>
+          <div className="mt-0.5 text-sm text-ink-soft">
             {cliente.documento} · {cliente.telefone || "sem telefone"}
           </div>
         </div>
         <div className="text-xs">
-          <div className="text-slate-500">Contratos</div>
-          <div className="font-semibold">{cliente.contratos.map((c) => c.numero).join(", ") || "—"}</div>
+          <div className="text-ink-faint">Contratos</div>
+          <div className="mt-1 text-sm font-semibold text-ink">{cliente.contratos.map((c) => c.numero).join(", ") || "—"}</div>
         </div>
         <div className="text-xs">
-          <div className="text-slate-500">Acesso</div>
-          <div className={cx("font-semibold", cliente.bloqueado ? "text-rose-800" : "text-emerald-700")}>
+          <div className="text-ink-faint">Acesso</div>
+          <Badge className={cx("mt-1", cliente.bloqueado ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800")}>
             {cliente.bloqueado ? "Bloqueado" : "Liberado"}
-          </div>
+          </Badge>
         </div>
         <div className="text-xs">
-          <div className="text-slate-500">Histórico</div>
-          <div className="font-semibold">{historico.resumo}</div>
-          {historico.ultimo && <div className="mt-0.5 text-slate-500">{historico.ultimo}</div>}
+          <div className="text-ink-faint">Histórico</div>
+          <Badge className="mt-1 bg-slate-100 text-slate-700">{historico.resumo}</Badge>
+          {historico.ultimo && <div className="mt-1 text-ink-faint">{historico.ultimo}</div>}
         </div>
         <BotaoContato
           clienteId={cliente.id}
@@ -559,7 +566,7 @@ function TabelaFaturas({
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[960px] border-collapse text-[13px] [&_td.text-right]:whitespace-nowrap">
           <thead>
-            <tr className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600">
+            <tr className="bg-surface-muted text-left text-xs font-semibold uppercase tracking-wide text-ink-faint">
               <th className="w-10 px-5 py-2.5">
                 <span className="sr-only">Incluir</span>
               </th>
@@ -578,7 +585,7 @@ function TabelaFaturas({
             const todasMarcadas = doIxc.length > 0 && doIxc.every((f) => sel.has(f.id));
             return (
               <tbody key={g.titulo}>
-                <tr className="border-t border-slate-200 bg-slate-50/60">
+                <tr className="border-t border-line bg-slate-100/80">
                   <td className="px-5 py-2">
                     {doIxc.length > 0 && (
                       <input
@@ -599,7 +606,7 @@ function TabelaFaturas({
                   </td>
                 </tr>
                 {g.faturas.map((f) => (
-                  <tr key={f.id} className={cx("border-t border-slate-100", !incluida(f) && "text-slate-400")}>
+                  <tr key={f.id} className={cx("border-t border-slate-100", incluida(f) ? "bg-blue-50/70" : "text-slate-400")}>
                     <td className="px-5 py-2.5">
                       {f.nova ? (
                         <button
@@ -631,20 +638,23 @@ function TabelaFaturas({
                       {f.nova ? (
                         "—"
                       ) : (
-                        <span className="whitespace-nowrap rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">{f.dias} dias</span>
+                        <Badge className={corDias(f.dias)}>{f.dias} dias</Badge>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right">{money(f.valor)}</td>
-                    <td className="px-3 py-2.5 text-right">{money(f.juros)}</td>
-                    <td className="px-3 py-2.5 text-right">{money(f.multa)}</td>
-                    <td className="px-3 py-2.5 text-right font-semibold">{money(f.total)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.valor)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.juros)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.multa)}</td>
+                    <td className="px-3 py-2.5 text-right font-bold text-ink">{money(f.total)}</td>
                     <td className="px-5 py-2.5 text-xs">
                       {f.nova ? (
                         <span className="text-slate-500">cobrança nova (sem desconto)</span>
                       ) : (
                         <>
-                          {anoAtual - f.idade} · {f.idade === 0 ? "ano atual" : f.idade === 1 ? "1 ano" : `${f.idade} anos`}
-                          {f.id === maisAntigaId && <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 font-semibold text-emerald-800">define o desconto</span>}
+                          {anoAtual - f.idade} ·{" "}
+                          <span className={f.idade === 0 ? "text-[11px] text-ink-faint" : undefined}>
+                            {f.idade === 0 ? "ano atual" : f.idade === 1 ? "1 ano" : `${f.idade} anos`}
+                          </span>
+                          {f.id === maisAntigaId && <Badge className="ml-2 bg-emerald-100 text-emerald-800">define o desconto</Badge>}
                         </>
                       )}
                     </td>
@@ -654,7 +664,7 @@ function TabelaFaturas({
             );
           })}
           <tfoot>
-            <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
+            <tr className="border-t-2 border-line bg-surface-muted font-bold text-ink">
               <td />
               <td colSpan={3} className="px-3 py-3">
                 Total ({escolhidas.length} de {todas.length})
@@ -726,7 +736,7 @@ function AdicionarCobranca({
     <Card className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-semibold">Adicionar cobrança</h2>
+          <h2 className="text-base font-semibold text-ink">Adicionar cobrança</h2>
           <p className="mt-1 text-xs text-slate-500">Cobrança nova entra na negociação sem juros, multa ou desconto.</p>
         </div>
         <button type="button" onClick={() => setAberto(false)} className="text-xs text-slate-600 underline underline-offset-2">
@@ -807,7 +817,7 @@ function CartaoOpcao({
       type="button"
       aria-pressed={ativo}
       onClick={onClick}
-      className={cx("flex flex-col gap-2 rounded-xl bg-white p-5 text-left", ativo ? `border-2 ${borda}` : "border border-slate-200 hover:border-slate-300")}
+      className={cx("flex flex-col gap-2 rounded-2xl bg-surface p-5 text-left shadow-sm transition-colors", ativo ? `border-2 ${borda}` : "border border-line hover:border-line-strong")}
     >
       <span className={cx("text-[11px] font-bold uppercase tracking-[0.08em]", texto)}>{titulo}</span>
       {children}
@@ -862,7 +872,7 @@ function Detalhamento({
       <div className="overflow-x-auto">
         <table className="tabular w-full min-w-[820px] border-collapse text-[13px] [&_td.text-right]:whitespace-nowrap">
           <thead>
-            <tr className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600">
+            <tr className="bg-surface-muted text-left text-xs font-semibold uppercase tracking-wide text-ink-faint">
               <th className="px-5 py-2.5">Débito</th>
               <th className="px-3 py-2.5">Vencimento</th>
               <th className="px-3 py-2.5">Dias</th>
@@ -881,13 +891,13 @@ function Detalhamento({
                 </td>
                 <td className="px-3 py-2.5">{f.nova ? "—" : br(f.vencimento)}</td>
                 <td className="px-3 py-2.5">{f.dias}</td>
-                <td className="px-3 py-2.5 text-right">{money(f.valor)}</td>
-                <td className="px-3 py-2.5 text-right">{money(f.juros)}</td>
-                <td className="px-3 py-2.5 text-right">{money(f.multa)}</td>
-                <td className="px-5 py-2.5 text-right">{money(f.total)}</td>
+                <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.valor)}</td>
+                <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.juros)}</td>
+                <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.multa)}</td>
+                <td className="px-5 py-2.5 text-right font-bold text-ink">{money(f.total)}</td>
               </tr>
             ))}
-            <tr className="border-t-2 border-slate-200 bg-slate-50 font-bold">
+            <tr className="border-t-2 border-line bg-surface-muted font-bold text-ink">
               <td className="px-5 py-2.5" colSpan={3}>
                 Total · à vista {money(vista)}
               </td>

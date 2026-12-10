@@ -16,6 +16,7 @@ export const RegrasSchema = z.object({
   desc1: z.number().min(0).max(100),
   desc2: z.number().min(0).max(100),
   desc3: z.number().min(0).max(100),
+  desc4: z.number().min(0).max(100),
   /**
    * "ano": parcelas só até dezembro do ano corrente (em dezembro, 1 parcela);
    * "dezembro": igual, mas em dezembro abre o ano seguinte com `dezMeses` parcelas;
@@ -52,6 +53,7 @@ export const REGRAS_PADRAO: Regras = {
   desc1: 20,
   desc2: 30,
   desc3: 40,
+  desc4: 50,
   modo: "ano",
   dezMeses: 3,
   alcEnt: 40,
@@ -72,7 +74,8 @@ export const ROTULO_REGRA: Record<keyof Regras, string> = {
   desc0: "Desconto à vista — ano atual (%)",
   desc1: "Desconto à vista — ano anterior (%)",
   desc2: "Desconto à vista — 2 anos (%)",
-  desc3: "Desconto à vista — 3 anos ou mais (%)",
+  desc3: "Desconto à vista — 3 anos (%)",
+  desc4: "Desconto à vista — 4 anos ou mais (%)",
   modo: "Regra de parcelamento",
   dezMeses: "Parcelas em dezembro",
   alcEnt: "Alçada do atendimento — entrada mínima (%)",

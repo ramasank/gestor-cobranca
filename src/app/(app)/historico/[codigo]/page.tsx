@@ -109,7 +109,7 @@ export default async function PaginaAcordo({ params, searchParams }: PageProps<"
 
       <Card className="overflow-hidden">
         <CardHeader titulo="Registro" sub="Tudo o que aconteceu neste acordo, com quem fez." />
-        <ol className="divide-y divide-slate-100 text-[13px]">
+        <ol tabIndex={0} aria-label="Registro do acordo (rolável)" className="max-h-96 divide-y divide-slate-100 overflow-y-auto text-[13px]">
           {[...a.eventos].reverse().map((e) => (
             <li key={e.id} className="flex flex-wrap gap-x-3 gap-y-1 px-5 py-2.5">
               <span className="tabular w-32 shrink-0 text-slate-500">{brHora(e.quando)}</span>

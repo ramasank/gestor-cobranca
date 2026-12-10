@@ -311,6 +311,49 @@ describe("casos da especificação (02/12/2026)", () => {
     expect(multaFidelidade({ ...ct, ativacao: "2026-06-03" }, H, R).cumpridos).toBe(5);
   });
 
+  it("tabela de 5 faixas: 2026 10% · 2025 20% · 2024 30% · 2023 40% · 2022 ou antes 50%", () => {
+    const pctDe = (venc: string) => descontoAVista(calcularFaturas([mens("x", venc)], H, R), R).pctTabela;
+    expect(["2026-01-10", "2025-01-10", "2024-01-10", "2023-01-10", "2022-01-10", "2019-01-10"].map(pctDe)).toEqual([10, 20, 30, 40, 50, 50]);
+  });
+
+  it("Caso F — cliente da planilha de 03/12/2026 (5 faturas de 2022)", () => {
+    const fs = calcularFaturas(
+      [mens("1", "2022-11-27", 250), mens("2", "2022-10-17", 19.97), mens("3", "2022-09-15", 119.9), mens("4", "2022-08-15", 119.9), mens("5", "2022-07-15", 119.9)],
+      "2026-12-03",
+      R,
+    );
+    expect(fs.map((f) => [f.dias, f.juros, f.multa, f.total])).toEqual([
+      [1602, 64.03, 2.4, 186.33],
+      [1571, 62.79, 2.4, 185.09],
+      [1540, 61.55, 2.4, 183.85],
+      [1508, 10.04, 0.4, 30.41],
+      [1467, 122.25, 5, 377.25],
+    ]);
+    expect([somar(fs, "valor"), somar(fs, "juros"), somar(fs, "multa"), somar(fs, "total")]).toEqual([629.67, 320.66, 12.6, 962.93]);
+    const d = descontoAVista(fs, R);
+    expect([d.pctTabela, d.valor]).toEqual([50, 481.47]);
+    const p = simularProposta(fs, "2026-12-03", R, { ...base, entrada: 481.47 });
+    expect([p.entradaMin, p.maxParcelas, p.valorParcela, p.erro]).toEqual([481.47, 1, 481.46, null]);
+  });
+
+  it("Caso G — 4 mensalidades de R$ 139,90 de 2026 (03/12/2026)", () => {
+    const fs = calcularFaturas([mens("1", "2026-11-10"), mens("2", "2026-10-13"), mens("3", "2026-09-10"), mens("4", "2026-08-10")], "2026-12-03", R);
+    expect(fs.map((f) => [f.dias, f.juros, f.multa, f.total])).toEqual([
+      [115, 5.36, 2.8, 148.06],
+      [84, 3.92, 2.8, 146.62],
+      [51, 2.38, 2.8, 145.08],
+      [23, 1.07, 2.8, 143.77],
+    ]);
+    expect([somar(fs, "valor"), somar(fs, "juros"), somar(fs, "multa"), somar(fs, "total")]).toEqual([559.6, 12.73, 11.2, 583.53]);
+    const d = descontoAVista(fs, R);
+    expect([d.pctTabela, d.valor]).toEqual([10, 525.18]);
+    const p = simularProposta(fs, "2026-12-03", R, { ...base, entrada: 291.77 });
+    expect([p.entradaMin, p.valorParcela, p.erro]).toEqual([291.77, 291.76, null]);
+    // Contrato ativado em 10/03/2026: 8 meses cumpridos, faltam 4 → 4 × 139,90 × 40%.
+    const ct = { numero: "21980", ativacao: "2026-03-10", fidelidadeMeses: 12, mensalidade: 139.9 };
+    expect(multaFidelidade(ct, "2026-12-03", R).valor).toBe(223.84);
+  });
+
   it("Caso E — parcela de acordo em atraso", () => {
     expect(valorAtualizadoParcela({ valor: 97.48, vencimento: "2026-11-25", pagoEm: null }, H, R)).toBe(99.66);
   });

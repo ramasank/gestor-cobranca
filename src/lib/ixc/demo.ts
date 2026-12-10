@@ -115,6 +115,33 @@ const BASE: { cliente: ClienteIxc; faturas: F[] }[] = [
       ["2026-11-01", 299.9, M, "30455", "Mensalidade nov/2026"],
     ],
   },
+  {
+    // Mesmos débitos da simulação da planilha de 03/12/2026 (5 faturas de 2022 → desconto de 50%).
+    cliente: {
+      id: "c9", nome: "Cliente Teste Planilha", documento: "444.555.666-77", telefone: "(51) 99000-2022", bloqueado: true,
+      contratos: [ct("20314", "2021-03-15", 119.9, "Fibra 300 Mega", "Residência")],
+    },
+    faturas: [
+      ["2022-07-15", 119.9, M, "20314", "Mensalidade jul/2022"],
+      ["2022-08-15", 119.9, M, "20314", "Mensalidade ago/2022"],
+      ["2022-09-15", 119.9, M, "20314", "Mensalidade set/2022"],
+      ["2022-10-17", 19.97, TX, null, "Taxa de serviço"],
+      ["2022-11-27", 250, TX, "20314", "Taxa de serviço"],
+    ],
+  },
+  {
+    // 4 mensalidades de R$ 139,90 de 2026 (desconto à vista de 10%).
+    cliente: {
+      id: "c10", nome: "Cliente Teste Mensalidades", documento: "555.666.777-88", telefone: "(51) 99000-2026", bloqueado: false,
+      contratos: [ct("21980", "2026-03-10", 139.9, "Fibra 600 Mega", "Residência")],
+    },
+    faturas: [
+      ["2026-08-10", 139.9, M, "21980", "Mensalidade ago/2026"],
+      ["2026-09-10", 139.9, M, "21980", "Mensalidade set/2026"],
+      ["2026-10-13", 139.9, M, "21980", "Mensalidade out/2026"],
+      ["2026-11-10", 139.9, M, "21980", "Mensalidade nov/2026"],
+    ],
+  },
 ];
 
 function faturasDe(b: (typeof BASE)[number]): FaturaIxc[] {

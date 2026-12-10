@@ -9,7 +9,7 @@ type Chave = keyof Regras;
 const GRUPOS: { titulo: string; campos: Chave[] }[] = [
   { titulo: "Encargos", campos: ["multa", "juros"] },
   { titulo: "Proposta padrão", campos: ["entPct", "validade", "modo", "dezMeses", "minUma"] },
-  { titulo: "Desconto à vista (pelo ano da fatura mais antiga)", campos: ["desc0", "desc1", "desc2", "desc3"] },
+  { titulo: "Desconto à vista (pelo ano da fatura mais antiga)", campos: ["desc0", "desc1", "desc2", "desc3", "desc4"] },
   { titulo: "Alçada do atendimento", campos: ["alcEnt", "alcQuit", "histBloq", "histMeses"] },
   { titulo: "Cobranças criadas na negociação", campos: ["equipValor", "fidPct"] },
   { titulo: "Acesso", campos: ["libAuto"] },

@@ -4,16 +4,27 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
+/** "Ana Paula Lima" → "AP" */
+export function iniciais(nome: string) {
+  return nome
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
+}
+
 export function Card({ className, ...p }: ComponentProps<"section">) {
-  return <section className={cx("rounded-xl border border-slate-200 bg-white", className)} {...p} />;
+  return <section className={cx("rounded-2xl border border-line bg-surface shadow-sm", className)} {...p} />;
 }
 
 export function CardHeader({ titulo, sub, acoes }: { titulo: ReactNode; sub?: ReactNode; acoes?: ReactNode }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
       <div>
-        <h2 className="text-[15px] font-semibold">{titulo}</h2>
-        {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+        <h2 className="text-base font-semibold text-ink">{titulo}</h2>
+        {sub && <p className="mt-1 text-sm text-ink-soft">{sub}</p>}
       </div>
       {acoes}
     </div>
@@ -24,8 +35,8 @@ export function PageTitle({ titulo, sub, children }: { titulo: string; sub?: Rea
   return (
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-bold">{titulo}</h1>
-        {sub && <p className="mt-1 text-sm text-slate-500">{sub}</p>}
+        <h1 className="text-3xl font-bold tracking-tight text-ink">{titulo}</h1>
+        {sub && <p className="mt-1.5 text-base text-ink-soft">{sub}</p>}
       </div>
       {children}
     </div>
@@ -34,11 +45,11 @@ export function PageTitle({ titulo, sub, children }: { titulo: string; sub?: Rea
 
 type Variante = "primario" | "secundario" | "sucesso" | "alerta" | "perigo";
 const VAR: Record<Variante, string> = {
-  primario: "bg-blue-700 text-white hover:bg-blue-800",
-  secundario: "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50",
-  sucesso: "bg-emerald-700 text-white hover:bg-emerald-800",
-  alerta: "bg-orange-700 text-white hover:bg-orange-800",
-  perigo: "border border-rose-200 bg-white text-rose-800 hover:bg-rose-50",
+  primario: "bg-blue-700 text-white shadow-sm hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500",
+  secundario: "border border-line-strong bg-surface text-ink hover:bg-surface-muted",
+  sucesso: "bg-emerald-700 text-white shadow-sm hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500",
+  alerta: "bg-orange-700 text-white shadow-sm hover:bg-orange-800 dark:bg-orange-600 dark:hover:bg-orange-500",
+  perigo: "border border-rose-200 bg-surface text-rose-800 hover:bg-rose-50",
 };
 
 export function botao(v: Variante = "primario", extra?: string) {
@@ -55,14 +66,14 @@ export function Botao({ variante = "primario", className, ...p }: ComponentProps
 }
 
 export const campo =
-  "h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50";
+  "h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-ink-faint focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-100 disabled:bg-surface-muted";
 
 export function Campo({ rotulo, children, dica }: { rotulo: ReactNode; children: ReactNode; dica?: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5 text-xs font-medium text-slate-600">
+    <label className="flex flex-col gap-1.5 text-[13px] font-medium text-ink-soft">
       {rotulo}
       {children}
-      {dica && <span className="font-normal text-slate-500">{dica}</span>}
+      {dica && <span className="font-normal text-ink-faint">{dica}</span>}
     </label>
   );
 }
@@ -116,5 +127,5 @@ export function Aviso({ tipo = "info", children, className }: { tipo?: "info" | 
 }
 
 export function Vazio({ children }: { children: ReactNode }) {
-  return <p className="px-5 py-10 text-center text-sm text-slate-500">{children}</p>;
+  return <p className="px-5 py-10 text-center text-sm text-ink-soft">{children}</p>;
 }

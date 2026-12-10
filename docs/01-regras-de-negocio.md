@@ -30,14 +30,15 @@ Calculado **por fatura, individualmente**, e depois somado.
 - O desconto é aplicado sobre o **total já com juros e multa** (soma de todas as faturas selecionadas).
 - O **percentual** é definido pela **fatura mais antiga** entre as selecionadas (por ano):
 
-| Ano da fatura mais antiga | Desconto ⚠️ |
+| Ano da fatura mais antiga | Desconto (planilha da Tri, 2026) |
 |---|---|
 | ano atual | 10% |
 | 1 ano atrás | 20% |
 | 2 anos atrás | 30% |
-| 3 anos ou mais | 40% |
+| 3 anos atrás | 40% |
+| 4 anos ou mais | 50% |
 
-- Idade = `anoAtual − anoDoVencimento` ⚠️ (confirmar se é por ano de calendário ou tempo real de atraso).
+- Idade = `anoAtual − anoDoVencimento` (por ano de calendário, como a coluna "Ano do débito" da planilha).
 - Cobranças novas (Equipamento, Multa fidelidade) não definem a "mais antiga" e entram no à vista sem desconto ⚠️.
 - `aVista = arred2(somaComDesconto × (1 − pct)) + somaCobrançasNovas`.
 - Ex.: dívida deste ano + uma de 3 anos atrás → percentual de 3 anos sobre **todo** o total.
