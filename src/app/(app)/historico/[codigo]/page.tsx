@@ -38,7 +38,7 @@ export default async function PaginaAcordo({ params, searchParams }: PageProps<"
   return (
     <>
       <div className="text-sm">
-        <Link href="/historico" className="text-blue-700 underline-offset-2 hover:underline">
+        <Link href="/historico" className="text-ink underline-offset-2 hover:underline">
           ← Histórico
         </Link>
       </div>
@@ -89,7 +89,7 @@ export default async function PaginaAcordo({ params, searchParams }: PageProps<"
                 : atraso === 0
                   ? "Vence hoje"
                   : "Em aberto";
-            const cor = p.pagoEm ? "bg-emerald-100 text-emerald-800" : atraso > 0 ? "bg-rose-100 text-rose-800" : "bg-blue-100 text-blue-900";
+            const cor = p.pagoEm ? "bg-emerald-100 text-emerald-800" : atraso > 0 ? "bg-rose-100 text-rose-800" : "border border-line-strong bg-transparent text-ink-faint";
             return (
               <li key={p.id} className="tabular flex flex-wrap items-center justify-between gap-3 px-5 py-3">
                 <div>

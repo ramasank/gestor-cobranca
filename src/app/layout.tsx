@@ -5,7 +5,7 @@ import "./globals.css";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
 /* Aplica o tema salvo (ou o do sistema) antes da primeira pintura, evitando flash de tema claro. */
-const SCRIPT_TEMA = `(function(){try{var t=localStorage.getItem("gc-tema");if(t==="escuro"||(t!=="claro"&&matchMedia("(prefers-color-scheme: dark)").matches))document.documentElement.classList.add("dark");}catch(e){}})();`;
+const SCRIPT_TEMA = `(function(){try{var t=localStorage.getItem("gc-tema");if(t!=="claro")document.documentElement.classList.add("dark");}catch(e){document.documentElement.classList.add("dark");}})();`;
 
 export const metadata: Metadata = {
   title: { default: "Gestor de Cobrança · Tri Telecom", template: "%s · Gestor de Cobrança" },

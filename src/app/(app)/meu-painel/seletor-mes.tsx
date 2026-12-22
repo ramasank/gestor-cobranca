@@ -2,10 +2,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { deslocarMes, type Mes, rotuloMes } from "@/lib/servidor/meu-painel";
 
-export function SeletorMes({ mes, aba }: { mes: Mes; aba: string }) {
-  const href = (m: Mes) => `/meu-painel?${new URLSearchParams({ mes: m, aba }).toString()}`;
+/** Setas de mês anterior/próximo. `caminho` permite usar em outras telas (ex.: Painel do financeiro). */
+export function SeletorMes({ mes, aba, caminho = "/meu-painel" }: { mes: Mes; aba?: string; caminho?: string }) {
+  const href = (m: Mes) => `${caminho}?${new URLSearchParams(aba ? { mes: m, aba } : { mes: m }).toString()}`;
   const botaoMes =
-    "grid size-10 place-items-center rounded-lg border border-line-strong bg-surface text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600";
+    "grid size-10 place-items-center rounded-lg border border-line-strong bg-surface text-ink-soft transition-colors hover:bg-surface-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
   return (
     <nav aria-label="Escolher mês" className="flex items-center gap-2">

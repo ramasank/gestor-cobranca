@@ -59,7 +59,7 @@ export default async function PaginaHistorico({ searchParams }: PageProps<"/hist
                 {acordos.map((a) => (
                   <tr key={a.id} className="border-t border-slate-100 hover:bg-slate-50">
                     <td className="whitespace-nowrap px-5 py-3">
-                      <Link href={`/historico/${a.codigo}`} className="font-semibold text-blue-700 underline-offset-2 hover:underline">
+                      <Link href={`/historico/${a.codigo}`} className="font-semibold text-ink underline-offset-2 hover:underline">
                         {a.codigo}
                       </Link>
                     </td>

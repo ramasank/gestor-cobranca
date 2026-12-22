@@ -300,6 +300,47 @@ export async function relatorios(regras: Regras, dia: Dia) {
   };
 }
 
+/** Acordos fechados (entraram em vigor): não conta proposta pendente, expirada, recusada nem cancelada. */
+const FECHADOS = ["Ativo", "Em atraso", "Quitado"];
+
+/**
+ * Resultado das negociações fechadas no mês `m` (AAAA-MM), para o financeiro.
+ * Divide o valor negociado pelas parcelas: o que já foi pago, o que venceu sem
+ * pagamento e o que ainda vai vencer. As três partes somam o total negociado.
+ */
+export async function resultadoDoMes(m: string, dia: Dia) {
+  await atualizarSituacoes(dia);
+  const acordos = await db.acordo.findMany({
+    where: { data: { startsWith: m }, status: { in: FECHADOS } },
+    select: { valor: true, parcelas: { select: { valor: true, vencimento: true, pagoEm: true } } },
+  });
+
+  let recebido = 0;
+  let emAtraso = 0;
+  let aReceber = 0;
+  let acordosComAtraso = 0;
+  for (const a of acordos) {
+    let atrasou = false;
+    for (const p of a.parcelas) {
+      if (p.pagoEm) recebido += p.valor;
+      else if (p.vencimento < dia) {
+        emAtraso += p.valor;
+        atrasou = true;
+      } else aReceber += p.valor;
+    }
+    if (atrasou) acordosComAtraso++;
+  }
+
+  return {
+    acordos: acordos.length,
+    negociado: r2(acordos.reduce((t, a) => t + a.valor, 0)),
+    recebido: r2(recebido),
+    emAtraso: r2(emAtraso),
+    acordosComAtraso,
+    aReceber: r2(aReceber),
+  };
+}
+
 export async function painelFinanceiro(dia: Dia) {
   await atualizarSituacoes(dia);
   const [pendentes, emAtraso, expiradas, doMes, decisoes, regras] = await Promise.all([

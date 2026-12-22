@@ -29,7 +29,7 @@ export function AbaAprovacoes({ linhas }: { linhas: AprovacaoPainel[] }) {
               {linhas.map((a) => (
                 <tr key={a.codigo} className="hover:bg-surface-muted/60">
                   <td className="px-5 py-3">
-                    <Link href={`/historico/${a.codigo}`} className="font-semibold text-blue-700 hover:underline dark:text-blue-300">
+                    <Link href={`/historico/${a.codigo}`} className="font-semibold text-ink hover:underline">
                       {a.codigo}
                     </Link>
                     <p className="text-ink">{a.clienteNome}</p>

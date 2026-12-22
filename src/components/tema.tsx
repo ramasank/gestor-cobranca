@@ -12,10 +12,10 @@ function observarTema(aoMudar: () => void) {
 }
 
 const estaEscuro = () => document.documentElement.classList.contains("dark");
-const escuroNoServidor = () => false;
+const escuroNoServidor = () => true;
 
-/** Alterna entre tema claro e escuro. Sem escolha salva, vale a preferência do sistema (ver layout raiz). */
-export function BotaoTema() {
+/** Alterna entre tema claro e escuro. Sem escolha salva, o tema escuro é padrão. */
+export function BotaoTema({ className }: { className?: string }) {
   const escuro = useSyncExternalStore(observarTema, estaEscuro, escuroNoServidor);
 
   function alternar() {
@@ -37,10 +37,11 @@ export function BotaoTema() {
       className={cx(
         "flex w-full items-center gap-2.5 rounded-lg border border-line-strong px-3 py-2 text-sm font-semibold text-ink-soft transition-colors",
         "hover:bg-surface-muted hover:text-ink",
+        className,
       )}
     >
       <Icone aria-hidden="true" className="size-4" />
-      {escuro ? "Tema claro" : "Tema escuro"}
+      <span className="theme-button-label">{escuro ? "Tema claro" : "Tema escuro"}</span>
     </button>
   );
 }

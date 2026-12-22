@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BotaoContato } from "@/components/painel-contato";
-import { Aviso, Badge, Card, PageTitle, Vazio, botao, campo, cx } from "@/components/ui";
+import { ChevronRight } from "lucide-react";
+import { Aviso, Badge, Card, PageTitle, Vazio, botao, campo, cx, iniciais } from "@/components/ui";
 import { IxcErro } from "@/lib/ixc";
 import { hoje } from "@/lib/regras/datas";
 import { money, r2 } from "@/lib/regras/dinheiro";
@@ -20,7 +21,7 @@ function texto(v: string | string[] | undefined, padrao: string) {
 }
 
 function corAtraso(d: number) {
-  return d > 90 ? "bg-rose-100 text-rose-800" : d > 30 ? "bg-orange-100 text-orange-800" : "bg-yellow-100 text-yellow-800";
+  return d > 300 ? "bg-rose-100 text-rose-800" : d > 90 ? "bg-amber-100 text-amber-800" : "border border-line-strong bg-transparent text-ink-faint";
 }
 
 export default async function PaginaInadimplentes({ searchParams }: PageProps<"/inadimplentes">) {
@@ -62,14 +63,33 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
       return b.maiorAtraso - a.maiorAtraso;
     });
   const totalAberto = r2(filtradas.reduce((t, l) => t + l.total, 0));
+  const bloqueados = filtradas.filter((l) => l.bloqueado).length;
+  const retornosHoje = filtradas.filter((l) => l.contato?.retornoEm === dia);
+  const maioresAtrasos = [...filtradas].sort((a, b) => b.maiorAtraso - a.maiorAtraso).slice(0, 5);
 
   return (
     <>
       <PageTitle
         titulo="Inadimplentes"
         sub={`${filtradas.length} cliente(s) · ${money(totalAberto)} em aberto, com juros e multa até hoje.`}
-      />
+      >
+        <Link href="/nova" className={botao("primario", "beam")}>+ Nova negociação</Link>
+      </PageTitle>
       {erro && <Aviso tipo="erro">Não foi possível consultar o IXC: {erro}</Aviso>}
+      <section aria-label="Indicadores de inadimplência" className="kpi-grid grid grid-cols-2 gap-3 xl:grid-cols-4">
+        {[
+          ["Total atualizado", money(totalAberto)],
+          ["Clientes em aberto", String(filtradas.length)],
+          ["Bloqueados", String(bloqueados)],
+          ["Com retorno hoje", String(retornosHoje.length)],
+        ].map(([rotulo, valor], indice) => (
+          <Card key={rotulo} className={cx("kpi-card p-4", indice === 0 && "kpi-highlight")}>
+            <p className="text-xs font-medium text-ink-faint">{rotulo}</p>
+            <p className="mt-2 text-[26px] font-semibold tracking-tight text-ink tabular-nums">{valor}</p>
+          </Card>
+        ))}
+      </section>
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_320px]">
       <Card className="overflow-hidden">
         <form className="flex flex-wrap items-end gap-3 border-b border-slate-100 p-4" role="search">
           <label className="flex min-w-52 flex-1 flex-col gap-1.5 text-xs font-medium text-slate-600">
@@ -116,9 +136,14 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
                   return (
                     <tr key={l.clienteId} className="border-t border-slate-100 align-top">
                       <td className="px-5 py-3">
-                        <div className="font-semibold">{l.nome}</div>
-                        <div className="text-xs text-slate-500">
-                          {l.documento} · {l.pj ? "PJ" : "PF"} · {l.contratos} contrato(s)
+                        <div className="flex items-center gap-2.5">
+                          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-accent text-xs font-bold text-ink">{iniciais(l.nome)}</span>
+                          <div className="min-w-0">
+                            <div className="font-semibold text-ink">{l.nome}</div>
+                            <div className="text-xs text-ink-faint">
+                              {l.documento} · {l.pj ? "PJ" : "PF"} · {l.contratos} contrato(s)
+                            </div>
+                          </div>
                         </div>
                       </td>
                       <td className="px-3 py-3">
@@ -132,6 +157,7 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
                       <td className="px-3 py-3">
                         <Badge className={l.bloqueado ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800"}>
                           {l.bloqueado ? "Bloqueado" : "Liberado"}
+                          <ChevronRight aria-hidden="true" className="ml-1 size-3.5" strokeWidth={1.6} />
                         </Badge>
                       </td>
                       <td className="px-3 py-3 text-xs">
@@ -141,7 +167,7 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
                       <td className="px-3 py-3 text-xs">
                         <div className="text-slate-600">{l.historico}</div>
                         {l.emAndamento && (
-                          <Link href={`/historico/${l.emAndamento.codigo}`} className="mt-0.5 block font-medium text-blue-700 hover:underline">
+                          <Link href={`/historico/${l.emAndamento.codigo}`} className="mt-0.5 block font-medium text-ink hover:underline">
                             Em andamento: {l.emAndamento.codigo} ({l.emAndamento.status})
                           </Link>
                         )}
@@ -154,7 +180,7 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
                             resumo={`${l.documento} · ${l.historico} · acesso ${l.bloqueado ? "bloqueado" : "liberado"}`}
                             negociarHref={`/nova?cliente=${encodeURIComponent(l.clienteId)}`}
                           />
-                          <Link href={`/nova?cliente=${encodeURIComponent(l.clienteId)}`} className={botao("primario", "h-9 px-3 text-xs")}>
+                          <Link href={`/nova?cliente=${encodeURIComponent(l.clienteId)}`} className={botao("primario", "h-9 px-3 text-xs beam-hover")}>
                             Negociar
                           </Link>
                         </div>
@@ -167,6 +193,34 @@ export default async function PaginaInadimplentes({ searchParams }: PageProps<"/
           </div>
         )}
       </Card>
+      <aside className="flex flex-col gap-4">
+        <Card className="p-4">
+          <h2 className="text-sm font-semibold text-ink">Retornos de hoje</h2>
+          <div className="mt-3 flex flex-col gap-3">
+            {retornosHoje.length ? retornosHoje.slice(0, 5).map((l) => (
+              <div key={l.clienteId} className="flex items-start gap-3 border-t border-line pt-3 first:border-0 first:pt-0">
+                <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-lg bg-surface-muted text-xs font-semibold text-ink-soft">{iniciais(l.nome)}</span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{l.nome}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-ink-soft">{textoContato(l.contato ?? undefined)}</p>
+                </div>
+              </div>
+            )) : <p className="text-xs text-ink-faint">Nenhum retorno agendado para hoje.</p>}
+          </div>
+        </Card>
+        <Card className="p-4">
+          <h2 className="text-sm font-semibold text-ink">Maiores atrasos</h2>
+          <div className="mt-3 flex flex-col gap-3">
+            {maioresAtrasos.map((l) => (
+              <Link key={l.clienteId} href={`/nova?cliente=${encodeURIComponent(l.clienteId)}`} className="flex items-center justify-between gap-3 border-t border-line pt-3 first:border-0 first:pt-0 hover:text-ink">
+                <span className="min-w-0 truncate text-sm text-ink-soft">{l.nome}</span>
+                <Badge className={corAtraso(l.maiorAtraso)}>{l.maiorAtraso} dias</Badge>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      </aside>
+      </div>
     </>
   );
 }

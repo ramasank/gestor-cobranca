@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check } from "lucide-react";
 import { BotaoWhatsApp } from "@/components/acoes-mensagem";
 import { BotaoContato } from "@/components/painel-contato";
-import { Aviso, Badge, Botao, Card, CardHeader, Campo, TipoBadge, botao, campo, cx, iniciais } from "@/components/ui";
+import { Aviso, Badge, Botao, Card, CardHeader, Campo, PageTitle, TipoBadge, botao, campo, cx, iniciais } from "@/components/ui";
 import {
   type EntradaProposta,
   type Fatura,
@@ -28,11 +28,9 @@ import { type ClienteCarregado, type ExtraPedido, buscarCliente, fecharAcordo } 
 /** 217.66 → "217,66" para preencher campos */
 const paraCampo = (v: number) => v.toFixed(2).replace(".", ",");
 
-/** Faixa de cor pelos dias em atraso: até 30 amarelo, 31 a 60 laranja, acima de 60 vermelho. */
+/** Faixa de estado solicitada: vermelho acima de 300 dias, âmbar nos demais atrasos. */
 function corDias(dias: number) {
-  if (dias > 60) return "bg-rose-100 text-rose-800";
-  if (dias > 30) return "bg-orange-100 text-orange-900";
-  return "bg-yellow-100 text-yellow-900";
+  return dias > 300 ? "bg-rose-100 text-rose-800" : "bg-orange-100 text-orange-900";
 }
 
 /** Cobranças novas da tela, com os mesmos ids que o servidor vai usar ("nova-1"...). */
@@ -47,7 +45,7 @@ function montarExtras(extras: ExtraPedido[], dados: ClienteCarregado): Fatura[] 
   });
 }
 
-export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
+export function NovaNegociacao({ docInicial = "", demonstracao, dataDemonstracao }: { docInicial?: string; demonstracao: boolean; dataDemonstracao: string }) {
   const router = useRouter();
   const [doc, setDoc] = useState(docInicial);
   const [buscando, iniciarBusca] = useTransition();
@@ -167,72 +165,95 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
 
   return (
     <>
-      <Passos etapa={etapa} />
-
-      {etapa === 1 && (
-        <>
-          <Card className="p-5 sm:p-6">
-            <h2 className="text-base font-semibold text-ink">Buscar cliente</h2>
+      <PageTitle titulo="Nova negociação">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {demonstracao && <Badge className="bg-orange-100 text-orange-900">Demonstração · {dataDemonstracao}</Badge>}
+          {etapa === 1 && (
             <form
-              className="mt-4 flex flex-wrap items-end gap-3"
+              className="flex items-center gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 buscar();
               }}
             >
-              <div className="min-w-64 flex-1">
-                <Campo rotulo="CPF ou CNPJ" dica="Com ou sem pontuação.">
-                  <input value={doc} onChange={(e) => setDoc(e.target.value)} inputMode="numeric" autoFocus className={campo} />
-                </Campo>
-              </div>
-              <Botao type="submit" disabled={buscando} className="mb-[22px]">
-                {buscando ? "Buscando…" : "Buscar cliente"}
+              <input
+                aria-label="CPF ou CNPJ"
+                value={doc}
+                onChange={(e) => setDoc(e.target.value)}
+                inputMode="numeric"
+                autoFocus
+                placeholder="CPF ou CNPJ"
+                className={cx(campo, "w-[200px]")}
+              />
+              <Botao type="submit" disabled={buscando}>
+                {buscando ? "Buscando…" : "Buscar"}
               </Botao>
             </form>
-            {erroBusca && <Aviso tipo="erro" className="mt-3">{erroBusca}</Aviso>}
-            {naoEncontrado && (
-              <Aviso tipo="alerta" className="mt-3">
-                Nenhum cliente encontrado com o documento {doc}. Confira os números.
-              </Aviso>
-            )}
-            {process.env.NODE_ENV !== "production" && !dados && (
-              <p className="mt-3 text-xs text-slate-500">
-                Exemplos da demonstração: 123.456.789-09 · 987.654.321-00 (bloqueado, quebra recente) · 12.345.678/0001-90 · 111.444.777-35
-                (débitos antigos) · 333.222.111-00 (1 fatura pequena)
-              </p>
-            )}
-          </Card>
-
-          {dados && (
-            <>
-              <ResumoCliente dados={dados} />
-              <TabelaFaturas
-                dados={dados}
-                novas={novas}
-                sel={sel}
-                setSel={setSel}
-                maisAntigaId={sim?.desconto.maisAntiga?.id ?? null}
-                remover={(id) => setExtras(extras.filter((_, i) => `nova-${i + 1}` !== id))}
-              />
-              <AdicionarCobranca dados={dados} jaTemMulta={extras.filter((e) => e.tipo === "Multa fidelidade").map((e) => e.contrato)} adicionar={(e) => setExtras([...extras, e])} />
-              {soCobrar ? (
-                <Aviso tipo="alerta">
-                  Cliente com só 1 fatura em atraso, de {money(dados.faturas[0].valor)} (até {money(dados.regras.minUma)}): não
-                  formalizamos negociação. Oriente o pagamento da fatura atualizada ({money(dados.faturas[0].total)}). Se houver
-                  equipamento ou multa de fidelidade a cobrar, adicione acima e a negociação é liberada.
-                </Aviso>
-              ) : dados.faturas.length === 0 && novas.length === 0 ? (
-                <Aviso tipo="ok">Este cliente não tem faturas em aberto.</Aviso>
-              ) : (
-                <div className="flex justify-end">
-                  <Botao onClick={irParaEtapa2} disabled={escolhidas.length === 0}>
-                    Continuar para condições →
-                  </Botao>
-                </div>
-              )}
-            </>
           )}
-        </>
+        </div>
+      </PageTitle>
+      <Passos etapa={etapa} />
+
+      {erroBusca && <Aviso tipo="erro">{erroBusca}</Aviso>}
+      {naoEncontrado && <Aviso tipo="alerta">Nenhum cliente encontrado com o documento {doc}. Confira os números.</Aviso>}
+      {process.env.NODE_ENV !== "production" && !dados && etapa === 1 && (
+        <p className="text-xs text-ink-faint">
+          Exemplos da demonstração: 123.456.789-09 · 987.654.321-00 (bloqueado, quebra recente) · 12.345.678/0001-90 · 111.444.777-35
+          (débitos antigos) · 333.222.111-00 (1 fatura pequena)
+        </p>
+      )}
+
+      {etapa === 1 && dados && sim && (
+        <div className="grid items-start gap-5 min-[800px]:max-[1023px]:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <ResumoCliente dados={dados} />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <Indicador rotulo="Dívida original" valor={money(somar(escolhidas, "valor"))} />
+              <Indicador rotulo="Multa" valor={money(somar(escolhidas, "multa"))} />
+              <Indicador rotulo="Juros" valor={money(somar(escolhidas, "juros"))} />
+              <Indicador rotulo="Total atualizado" valor={money(somar(escolhidas, "total"))} destaque />
+            </div>
+            <TabelaFaturas
+              dados={dados}
+              novas={novas}
+              sel={sel}
+              setSel={setSel}
+              maisAntigaId={sim.desconto.maisAntiga?.id ?? null}
+              remover={(id) => setExtras(extras.filter((_, i) => `nova-${i + 1}` !== id))}
+            />
+            <AdicionarCobranca dados={dados} jaTemMulta={extras.filter((e) => e.tipo === "Multa fidelidade").map((e) => e.contrato)} adicionar={(e) => setExtras([...extras, e])} />
+            {soCobrar ? (
+              <Aviso tipo="alerta">
+                Cliente com só 1 fatura em atraso, de {money(dados.faturas[0].valor)} (até {money(dados.regras.minUma)}): não
+                formalizamos negociação. Oriente o pagamento da fatura atualizada ({money(dados.faturas[0].total)}). Se houver
+                equipamento ou multa de fidelidade a cobrar, adicione acima e a negociação é liberada.
+              </Aviso>
+            ) : dados.faturas.length === 0 && novas.length === 0 ? (
+              <Aviso tipo="ok">Este cliente não tem faturas em aberto.</Aviso>
+            ) : null}
+          </div>
+          <aside className="flex flex-col gap-4 min-[800px]:max-[1023px]:sticky min-[800px]:max-[1023px]:top-6 xl:sticky xl:top-6">
+            <Card className="flex flex-col gap-4 p-5">
+              <div>
+                <h2 className="text-base font-semibold text-ink">Resumo da proposta</h2>
+                <p className="mt-1 text-xs text-ink-faint">Valores dos débitos selecionados</p>
+              </div>
+              <div className="rounded-xl border border-line bg-surface-muted p-4">
+                <p className="text-xs text-ink-faint">Total atualizado</p>
+                <p className="tabular mt-1 text-[22px] font-bold text-primary">{money(somar(escolhidas, "total"))}</p>
+              </div>
+              <dl className="flex flex-col gap-2 text-sm">
+                <div className="flex justify-between gap-3"><dt className="text-ink-soft">Faturas selecionadas</dt><dd className="tabular font-semibold">{escolhidas.length} de {dados.faturas.length + novas.length}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-ink-soft">Cliente</dt><dd className="max-w-40 truncate font-medium">{dados.cliente.nome}</dd></div>
+              </dl>
+              {!soCobrar && (dados.faturas.length > 0 || novas.length > 0) && (
+                <Botao onClick={irParaEtapa2} disabled={escolhidas.length === 0} className="w-full">
+                  Continuar para condições
+                </Botao>
+              )}
+            </Card>
+          </aside>
+        </div>
       )}
 
       {etapa === 2 && dados && sim && (
@@ -241,25 +262,8 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
             {dados.cliente.nome} · {sim.composicao} · total atualizado <strong className="text-slate-900">{money(sim.total)}</strong>
           </p>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            <CartaoOpcao ativo={opcao === "parc"} cor="blue" onClick={() => setOpcao("parc")} titulo="Opção 1 · Parcelado">
-              <div className="text-2xl font-bold">
-                {money(lerValor(entrada) || 0)} + {Math.min(parcelas, sim.maxParcelas)}x
-              </div>
-              <div className="text-xs text-slate-500">entrada no PIX, parcelas no boleto</div>
-            </CartaoOpcao>
-            <CartaoOpcao ativo={opcao === "vista"} cor="emerald" onClick={() => setOpcao("vista")} titulo="Opção 2 · À vista com desconto">
-              <div className="text-2xl font-bold">{money(sim.desconto.valor)}</div>
-              <div className="text-xs text-slate-500">{pct(sim.desconto.pctEfetivo)} de desconto · PIX</div>
-            </CartaoOpcao>
-            <CartaoOpcao ativo={opcao === "custom"} cor="orange" onClick={() => setOpcao("custom")} titulo="Opção 3 · Personalizada">
-              <div className="text-base font-semibold">Entrada menor ou quitação</div>
-              <div className="text-xs text-slate-500">
-                Alçada: entrada ≥ {pct(dados.regras.alcEnt)} ou desconto ≤ {pct(dados.regras.alcQuit)}
-              </div>
-            </CartaoOpcao>
-          </div>
-
+          <div className="grid items-start gap-5 min-[800px]:max-[1023px]:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_340px]">
+            <div className="flex min-w-0 flex-col gap-4">
           <Card className="p-5 sm:p-6">
             <h2 className="text-base font-semibold text-ink">Condições</h2>
 
@@ -296,8 +300,8 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
                       aria-checked={customTipo === v}
                       onClick={() => setCustomTipo(v)}
                       className={cx(
-                        "h-10 rounded-full px-4 text-[13px] font-semibold",
-                        customTipo === v ? "border-2 border-orange-700 bg-orange-50 text-orange-900" : "border border-slate-200 bg-white text-slate-600",
+                        "min-h-10 rounded-lg px-4 text-[13px] font-semibold",
+                        customTipo === v ? "border-2 border-primary bg-accent text-ink" : "border border-line-strong bg-surface text-ink-soft",
                       )}
                     >
                       {r}
@@ -353,25 +357,6 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
             </div>
           </Card>
 
-          <Card>
-            <CardHeader
-              titulo="Pagamentos"
-              sub="Entrada no PIX vence na validade da proposta; boletos no último dia de cada mês."
-            />
-            <ul className="divide-y divide-slate-100 text-sm">
-              {sim.plano.map((p) => (
-                <li key={p.ordem} className="tabular flex flex-wrap justify-between gap-2 px-5 py-2.5">
-                  <span>
-                    <strong>{p.rotulo}</strong> · {p.forma}
-                  </span>
-                  <span>
-                    vence {br(p.vencimento)} · <strong>{money(p.valor)}</strong>
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-
           <Card className="p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-semibold text-ink">Mensagem para o cliente</h2>
@@ -395,33 +380,79 @@ export function NovaNegociacao({ docInicial = "" }: { docInicial?: string }) {
 
           <Detalhamento faturas={escolhidas} desconto={textoDesconto(sim.desconto, dados.hoje, dados.regras)} vista={sim.desconto.valor} copiar={copiar} hoje={dados.hoje} />
 
+          </div>
           {copiado && (
-            <p role="status" className="fixed bottom-5 left-1/2 z-10 -translate-x-1/2 rounded-lg bg-ink px-4 py-2.5 text-sm text-surface shadow-lg">
+            <p role="status" className="fixed bottom-5 left-1/2 z-10 -translate-x-1/2 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-ink">
               {copiado}
             </p>
           )}
-
-          {erroFechar && <Aviso tipo="erro">{erroFechar}</Aviso>}
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Botao variante="secundario" onClick={() => setEtapa(1)}>
-              ← Voltar
-            </Botao>
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="text-xs text-slate-500">
-                {opcao === "custom"
-                  ? sim.dentroAlcada
-                    ? "Fecha na alçada do atendimento"
-                    : "Vai para Aprovações do financeiro"
-                  : opcao === "parc"
-                    ? `Gera 1 PIX (entrada até ${br(sim.plano[0].vencimento)}) + ${sim.parcelas} boleto(s)`
-                    : `Gera 1 PIX de ${money(sim.desconto.valor)} até ${br(sim.plano[0].vencimento)}`}
-              </span>
-              <Botao variante={sim.vaiParaAprovacao ? "alerta" : "sucesso"} onClick={fechar} disabled={!!sim.erro || fechando}>
-                {fechando ? "Gravando…" : sim.vaiParaAprovacao ? "Enviar para aprovação" : "Fechar acordo"}
-              </Botao>
-            </div>
-          </div>
+          <aside className="flex min-w-0 flex-col gap-4 min-[800px]:max-[1023px]:sticky min-[800px]:max-[1023px]:top-6 xl:sticky xl:top-6">
+            <Card className="flex flex-col gap-4 p-5">
+              <div>
+                <h2 className="text-base font-semibold text-ink">Proposta</h2>
+                <p className="mt-1 text-xs text-ink-faint">Escolha uma condição e revise o cronograma.</p>
+              </div>
+              <div className="flex flex-col gap-2">
+                <CartaoOpcao ativo={opcao === "parc"} onClick={() => setOpcao("parc")} titulo="Parcelado">
+                  <div className="text-right">
+                    <div className="tabular text-lg font-bold">{money(lerValor(entrada) || 0)} + {Math.min(parcelas, sim.maxParcelas)}x</div>
+                    <div className="text-xs text-ink-faint">entrada PIX · boletos</div>
+                  </div>
+                </CartaoOpcao>
+                <CartaoOpcao ativo={opcao === "vista"} onClick={() => setOpcao("vista")} titulo="À vista">
+                  <div className="text-right">
+                    <div className="tabular text-lg font-bold">{money(sim.desconto.valor)}</div>
+                    <div className="text-xs text-ink-faint">{pct(sim.desconto.pctEfetivo)} de desconto · PIX</div>
+                  </div>
+                </CartaoOpcao>
+                <CartaoOpcao ativo={opcao === "custom"} onClick={() => setOpcao("custom")} titulo="Personalizada">
+                  <div className="text-right">
+                    <div className="text-sm font-semibold">Entrada ou quitação</div>
+                    <div className="text-xs text-ink-faint">fora do padrão, se necessário</div>
+                  </div>
+                </CartaoOpcao>
+              </div>
+              <div className="overflow-hidden rounded-xl border border-line">
+                <div className="border-b border-line bg-surface-muted px-3.5 py-2.5">
+                  <h3 className="text-xs font-semibold text-ink">Cronograma</h3>
+                  <p className="mt-0.5 text-xs text-ink-faint">Entrada e parcelas previstas</p>
+                </div>
+                <ul className="divide-y divide-line text-xs">
+                  {sim.plano.map((p) => (
+                    <li key={p.ordem} className="tabular flex flex-wrap justify-between gap-2 px-3.5 py-2.5">
+                      <span className="min-w-0"><strong>{p.rotulo}</strong><span className="text-ink-faint"> · {p.forma} · {br(p.vencimento)}</span></span>
+                      <strong>{money(p.valor)}</strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+              <Badge className={sim.dentroAlcada ? "w-fit bg-emerald-100 text-emerald-800" : "w-fit bg-orange-100 text-orange-900"}>
+                {sim.dentroAlcada ? "Dentro da alçada · fecha direto" : "Vai para aprovação"}
+              </Badge>
+              {erroFechar && <Aviso tipo="erro">{erroFechar}</Aviso>}
+              <div className="flex flex-col gap-2">
+                <Botao variante={sim.vaiParaAprovacao ? "alerta" : "primario"} onClick={fechar} disabled={!!sim.erro || fechando} className="beam w-full">
+                  {fechando ? "Gravando…" : sim.vaiParaAprovacao ? "Enviar para aprovação" : "Fechar acordo"}
+                </Botao>
+                <button type="button" className={botao("secundario", "w-full")} onClick={() => copiar(sim.mensagem, "Proposta copiada.")}>
+                  Copiar proposta
+                </button>
+                <Botao variante="secundario" onClick={() => setEtapa(1)} className="w-full">
+                  Voltar às faturas
+                </Botao>
+              </div>
+            </Card>
+            <p className="px-1 text-xs leading-relaxed text-ink-faint">
+              {opcao === "custom"
+                ? sim.dentroAlcada
+                  ? "Fecha na alçada do atendimento"
+                  : "A proposta será encaminhada para o financeiro"
+                : opcao === "parc"
+                  ? `1 PIX (entrada até ${br(sim.plano[0].vencimento)}) + ${sim.parcelas} boleto(s)`
+                  : `1 PIX de ${money(sim.desconto.valor)} até ${br(sim.plano[0].vencimento)}`}
+            </p>
+          </aside>
+        </div>
         </>
       )}
     </>
@@ -432,10 +463,10 @@ function Passos({ etapa }: { etapa: 1 | 2 }) {
   const bolinha = (n: 1 | 2) =>
     cx(
       "grid size-8 shrink-0 place-items-center rounded-full text-xs font-bold",
-      etapa === n ? "bg-blue-700 text-white dark:bg-blue-600" : etapa > n ? "bg-emerald-100 text-emerald-800" : "bg-slate-200 text-slate-600",
+      etapa === n ? "bg-primary text-primary-foreground" : etapa > n ? "bg-emerald-100 text-emerald-800" : "bg-surface-muted text-ink-faint",
     );
   return (
-    <ol className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-sm font-semibold shadow-sm" aria-label="Etapas">
+    <ol className="flex flex-wrap items-center gap-3 rounded-[14px] border border-line bg-surface px-4 py-3 text-sm font-semibold" aria-label="Etapas">
       <li className="flex items-center gap-3" aria-current={etapa === 1 ? "step" : undefined}>
         <span className={bolinha(1)}>{etapa > 1 ? <Check aria-hidden="true" className="size-4" /> : "1"}</span>
         <span className={etapa === 1 ? "text-ink" : "text-ink-faint"}>Cliente e faturas</span>
@@ -449,6 +480,15 @@ function Passos({ etapa }: { etapa: 1 | 2 }) {
   );
 }
 
+function Indicador({ rotulo, valor, destaque = false }: { rotulo: string; valor: string; destaque?: boolean }) {
+  return (
+    <Card className={cx("min-w-0 p-3.5", destaque && "border-primary bg-accent")}>
+      <p className="truncate text-[11px] font-medium text-ink-faint">{rotulo}</p>
+      <p className={cx("tabular mt-1 truncate text-base font-bold", destaque ? "text-primary" : "text-ink")}>{valor}</p>
+    </Card>
+  );
+}
+
 function ResumoCliente({ dados }: { dados: ClienteCarregado }) {
   const { cliente, historico, quebra } = dados;
   return (
@@ -457,7 +497,7 @@ function ResumoCliente({ dados }: { dados: ClienteCarregado }) {
         <div
           aria-hidden="true"
           className={cx(
-            "grid size-12 shrink-0 place-items-center rounded-full text-sm font-bold",
+            "grid size-11 shrink-0 place-items-center rounded-xl text-sm font-bold",
             cliente.bloqueado ? "bg-rose-100 text-rose-800" : "bg-emerald-100 text-emerald-800",
           )}
         >
@@ -551,12 +591,12 @@ function TabelaFaturas({
   return (
     <Card className="overflow-hidden">
       <CardHeader
-        titulo="Contratos e débitos em aberto"
-        sub={`Atualizado em ${br(dados.hoje)} · juros de ${pct(dados.regras.juros)} a.m. proporcional + multa de ${pct(dados.regras.multa)}`}
+        titulo="Faturas vencidas"
+        sub={`${escolhidas.length} de ${todas.length} selecionadas · atualizado em ${br(dados.hoje)} · juros de ${pct(dados.regras.juros)} a.m. proporcional + multa de ${pct(dados.regras.multa)}`}
         acoes={
           <button
             type="button"
-            className={botao("secundario", "h-9 px-3 text-xs text-blue-700")}
+            className={botao("secundario", "h-9 px-3 text-xs text-ink")}
             onClick={() => alternar(dados.faturas.map((f) => f.id), true)}
           >
             Selecionar todas
@@ -570,12 +610,11 @@ function TabelaFaturas({
               <th className="w-10 px-5 py-2.5">
                 <span className="sr-only">Incluir</span>
               </th>
-              <th className="px-3 py-2.5">Débito</th>
+              <th className="px-3 py-2.5">Fatura</th>
               <th className="px-3 py-2.5">Vencimento</th>
-              <th className="px-3 py-2.5">Dias</th>
+              <th className="px-3 py-2.5">Atraso</th>
               <th className="px-3 py-2.5 text-right">Original</th>
-              <th className="px-3 py-2.5 text-right">Juros</th>
-              <th className="px-3 py-2.5 text-right">Multa</th>
+              <th className="px-3 py-2.5 text-right">Multa + juros</th>
               <th className="px-3 py-2.5 text-right">Total</th>
               <th className="px-5 py-2.5">Ano da fatura</th>
             </tr>
@@ -597,7 +636,7 @@ function TabelaFaturas({
                       />
                     )}
                   </td>
-                  <td colSpan={8} className="px-3 py-2 text-xs">
+                  <td colSpan={7} className="px-3 py-2 text-xs">
                     <strong>{g.titulo}</strong> <span className="text-slate-500">{g.sub && "· " + g.sub}</span>
                     <span className="text-slate-500">
                       {" "}
@@ -606,7 +645,7 @@ function TabelaFaturas({
                   </td>
                 </tr>
                 {g.faturas.map((f) => (
-                  <tr key={f.id} className={cx("border-t border-slate-100", incluida(f) ? "bg-blue-50/70" : "text-slate-400")}>
+                  <tr key={f.id} className={cx("border-t border-slate-100", incluida(f) ? "bg-surface-muted" : "text-slate-400")}>
                     <td className="px-5 py-2.5">
                       {f.nova ? (
                         <button
@@ -642,8 +681,7 @@ function TabelaFaturas({
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.valor)}</td>
-                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.juros)}</td>
-                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.multa)}</td>
+                    <td className="px-3 py-2.5 text-right text-ink-soft">{money(f.juros + f.multa)}</td>
                     <td className="px-3 py-2.5 text-right font-bold text-ink">{money(f.total)}</td>
                     <td className="px-5 py-2.5 text-xs">
                       {f.nova ? (
@@ -670,9 +708,8 @@ function TabelaFaturas({
                 Total ({escolhidas.length} de {todas.length})
               </td>
               <td className="px-3 py-3 text-right">{money(somar(escolhidas, "valor"))}</td>
-              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "juros"))}</td>
-              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "multa"))}</td>
-              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "total"))}</td>
+              <td className="px-3 py-3 text-right">{money(somar(escolhidas, "juros") + somar(escolhidas, "multa"))}</td>
+              <td className="px-3 py-3 text-right text-primary">{money(somar(escolhidas, "total"))}</td>
               <td />
             </tr>
           </tfoot>
@@ -797,29 +834,18 @@ function AdicionarCobranca({
   );
 }
 
-function CartaoOpcao({
-  ativo,
-  cor,
-  titulo,
-  onClick,
-  children,
-}: {
-  ativo: boolean;
-  cor: "blue" | "emerald" | "orange";
-  titulo: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  const borda = { blue: "border-blue-700", emerald: "border-emerald-700", orange: "border-orange-700" }[cor];
-  const texto = { blue: "text-blue-700", emerald: "text-emerald-700", orange: "text-orange-700" }[cor];
+function CartaoOpcao({ ativo, titulo, onClick, children }: { ativo: boolean; titulo: string; onClick: () => void; children: React.ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={ativo}
       onClick={onClick}
-      className={cx("flex flex-col gap-2 rounded-2xl bg-surface p-5 text-left shadow-sm transition-colors", ativo ? `border-2 ${borda}` : "border border-line hover:border-line-strong")}
+      className={cx(
+        "flex min-h-16 w-full items-center justify-between gap-3 rounded-xl px-3.5 py-3 text-left transition-colors",
+        ativo ? "border-2 border-primary bg-accent text-ink" : "border border-line bg-surface hover:border-line-strong hover:bg-surface-muted",
+      )}
     >
-      <span className={cx("text-[11px] font-bold uppercase tracking-[0.08em]", texto)}>{titulo}</span>
+      <span className="text-sm font-semibold text-ink">{titulo}</span>
       {children}
     </button>
   );

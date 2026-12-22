@@ -102,7 +102,7 @@ export function AbaClientes({ linhas, mes, busca, filtro: filtroBruto, pagina: p
                     <div className="flex items-center gap-3">
                       <span
                         aria-hidden="true"
-                        className="grid size-9 shrink-0 place-items-center rounded-full bg-blue-100 text-xs font-bold text-blue-800 dark:bg-blue-950 dark:text-blue-300"
+                        className="grid size-9 shrink-0 place-items-center rounded-full bg-surface-muted text-xs font-semibold text-ink-soft"
                       >
                         {iniciais(l.clienteNome)}
                       </span>

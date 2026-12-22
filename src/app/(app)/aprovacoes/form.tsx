@@ -14,10 +14,10 @@ export function FormDecisao({ acordoId }: { acordoId: number }) {
       </label>
       {estado?.erro && <Aviso tipo="erro">{estado.erro}</Aviso>}
       <div className="flex flex-wrap gap-2">
-        <Botao variante="sucesso" name="decisao" value="aprovar" disabled={enviando}>
+        <Botao variante="primario" name="decisao" value="aprovar" disabled={enviando}>
           Aprovar
         </Botao>
-        <Botao variante="perigo" name="decisao" value="recusar" disabled={enviando}>
+        <Botao variante="secundario" name="decisao" value="recusar" disabled={enviando}>
           Recusar
         </Botao>
       </div>

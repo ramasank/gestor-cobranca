@@ -5,8 +5,8 @@ import { money } from "@/lib/regras/dinheiro";
 import type { ChaveFatia } from "@/lib/servidor/meu-painel";
 import { FATIAS } from "./cores";
 
-const COR_FEITOS = "#1d4ed8";
-const COR_PAGOS = "#059669";
+const COR_FEITOS = "var(--focus)";
+const COR_PAGOS = "var(--success)";
 
 const estiloTooltip = {
   contentStyle: {

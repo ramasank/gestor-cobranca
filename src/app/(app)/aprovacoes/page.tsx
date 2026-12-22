@@ -33,7 +33,7 @@ export default async function PaginaAprovacoes({ searchParams }: PageProps<"/apr
           <Card key={a.id} className="flex flex-col gap-4 p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <Link href={`/historico/${a.codigo}`} className="font-semibold text-blue-700 hover:underline">
+                <Link href={`/historico/${a.codigo}`} className="font-semibold text-ink hover:underline">
                   {a.codigo}
                 </Link>
                 <div className="text-sm font-semibold">{a.clienteNome}</div>

@@ -35,7 +35,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
           <div tabIndex={0} role="region" aria-label="Lista de registros (rolável)" className="max-h-[70vh] overflow-auto">
             <table className="w-full min-w-[860px] border-collapse text-[13px]">
               <thead>
-                <tr className="sticky top-0 z-10 bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600 shadow-[0_1px_0_0_rgb(226_232_240)] dark:bg-slate-900">
+                <tr className="sticky top-0 z-10 bg-slate-50 text-left text-[11px] uppercase tracking-wide text-slate-600 shadow-[0_1px_0_0_var(--line)]">
                   <th className="px-5 py-2.5">Quando</th>
                   <th className="px-3 py-2.5">Quem</th>
                   <th className="px-3 py-2.5">Referência</th>
@@ -49,7 +49,7 @@ export default async function PaginaRegistro({ searchParams }: PageProps<"/regis
                     <td className="whitespace-nowrap px-3 py-2.5 font-medium">{l.quem}</td>
                     <td className="px-3 py-2.5">
                       {l.link ? (
-                        <Link href={l.link} className="text-blue-700 hover:underline">
+                        <Link href={l.link} className="text-ink hover:underline">
                           {l.referencia}
                         </Link>
                       ) : (

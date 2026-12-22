@@ -18,12 +18,12 @@ export const metadata: Metadata = { title: "Avisos" };
 
 type Tom = "liberacao" | "retorno" | "atrasado" | "hoje" | "proximo";
 
-const TOM: Record<Tom, { borda: string; cor: string; icone: LucideIcon }> = {
-  liberacao: { borda: "border-l-emerald-600", cor: "bg-emerald-100 text-emerald-800", icone: KeyRound },
-  retorno: { borda: "border-l-blue-600", cor: "bg-blue-100 text-blue-800", icone: Phone },
-  atrasado: { borda: "border-l-rose-600", cor: "bg-rose-100 text-rose-800", icone: CircleAlert },
-  hoje: { borda: "border-l-orange-500", cor: "bg-orange-100 text-orange-900", icone: CalendarClock },
-  proximo: { borda: "border-l-slate-400", cor: "bg-slate-100 text-slate-700", icone: CalendarDays },
+const TOM: Record<Tom, { cor: string; icone: LucideIcon }> = {
+  liberacao: { cor: "bg-emerald-100 text-emerald-800", icone: KeyRound },
+  retorno: { cor: "border border-line-strong bg-transparent text-ink-faint", icone: Phone },
+  atrasado: { cor: "bg-rose-100 text-rose-800", icone: CircleAlert },
+  hoje: { cor: "bg-orange-100 text-orange-900", icone: CalendarClock },
+  proximo: { cor: "bg-slate-100 text-slate-700", icone: CalendarDays },
 };
 
 export default async function PaginaAvisos() {
@@ -44,11 +44,11 @@ export default async function PaginaAvisos() {
       {a.liberacoes.length > 0 && (
         <Secao tom="liberacao" titulo="Liberação de acesso pendente" sub="Entrada paga com cliente bloqueado. Libere no IXC e marque aqui.">
           {a.liberacoes.map((l) => (
-            <li key={l.id} className={linha("liberacao")}>
+            <li key={l.id} className={linha()}>
               <Avatar nome={l.clienteNome} tom="liberacao" />
               <div className="min-w-0 flex-1">
                 <div className="font-semibold text-ink">{l.clienteNome}</div>
-                <Link href={`/historico/${l.codigo}`} className="text-sm text-blue-700 hover:underline">
+                <Link href={`/historico/${l.codigo}`} className="text-sm text-ink hover:underline">
                   {l.codigo} · {l.condicao}
                 </Link>
               </div>
@@ -61,7 +61,7 @@ export default async function PaginaAvisos() {
       {a.retornos.length > 0 && (
         <Secao tom="retorno" titulo="Retornos de contato" sub="Clientes que pediram retorno para hoje ou antes.">
           {a.retornos.map((r) => (
-            <li key={r.clienteIxcId} className={linha("retorno")}>
+            <li key={r.clienteIxcId} className={linha()}>
               <Avatar nome={r.clienteNome} tom="retorno" />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
@@ -76,7 +76,7 @@ export default async function PaginaAvisos() {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <BotaoContato clienteId={r.clienteIxcId} clienteNome={r.clienteNome} rotulo="Registrar contato" />
-                <Link href={`/nova?cliente=${encodeURIComponent(r.clienteIxcId)}`} className={botao("primario", "h-9 px-3 text-xs")}>
+                <Link href={`/nova?cliente=${encodeURIComponent(r.clienteIxcId)}`} className={botao("primario", "h-9 px-3 text-xs beam-hover")}>
                   Negociar
                 </Link>
               </div>
@@ -92,13 +92,13 @@ export default async function PaginaAvisos() {
   );
 }
 
-function linha(tom: Tom) {
-  return cx("flex flex-wrap items-center gap-4 border-l-4 px-5 py-4", TOM[tom].borda);
+function linha() {
+  return "flex flex-wrap items-center gap-4 px-5 py-3.5";
 }
 
 function Avatar({ nome, tom }: { nome: string; tom: Tom }) {
   return (
-    <span aria-hidden="true" className={cx("grid size-11 shrink-0 place-items-center rounded-full text-sm font-bold", TOM[tom].cor)}>
+    <span aria-hidden="true" className={cx("grid size-10 shrink-0 place-items-center rounded-xl text-sm font-bold", TOM[tom].cor)}>
       {iniciais(nome)}
     </span>
   );
@@ -151,10 +151,10 @@ function LinhaParcela({ parcela: p, tom }: { parcela: ItemParcela; tom: Tom }) {
       ? { rotulo: `${p.atraso} dia(s) de atraso`, cor: "bg-rose-100 text-rose-800" }
       : p.atraso === 0
         ? { rotulo: "vence hoje", cor: "bg-orange-100 text-orange-900" }
-        : { rotulo: `vence em ${-p.atraso} dia(s)`, cor: "bg-blue-100 text-blue-800" };
+        : { rotulo: `vence em ${-p.atraso} dia(s)`, cor: "border border-line-strong bg-transparent text-ink-faint" };
 
   return (
-    <li className={linha(tom)}>
+    <li className={linha()}>
       <Avatar nome={p.clienteNome} tom={tom} />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -162,7 +162,7 @@ function LinhaParcela({ parcela: p, tom }: { parcela: ItemParcela; tom: Tom }) {
           <Badge className={marca.cor}>{marca.rotulo}</Badge>
         </div>
         <div className="mt-0.5 text-sm text-ink-soft">
-          <Link href={`/historico/${p.codigo}`} className="font-medium text-blue-700 hover:underline">
+          <Link href={`/historico/${p.codigo}`} className="font-medium text-ink hover:underline">
             {p.codigo}
           </Link>{" "}
           · {p.condicao}

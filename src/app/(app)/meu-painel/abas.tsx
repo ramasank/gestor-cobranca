@@ -23,7 +23,7 @@ export function AbasPainel({ mes, atual }: { mes: Mes; atual: Aba }) {
             className={cx(
               "-mb-px whitespace-nowrap border-b-2 px-4 py-3 text-sm font-semibold transition-colors",
               ativa
-                ? "border-blue-700 text-blue-800 dark:border-blue-400 dark:text-blue-300"
+                ? "border border-line-strong bg-surface-muted text-ink"
                 : "border-transparent text-ink-soft hover:text-ink",
             )}
           >

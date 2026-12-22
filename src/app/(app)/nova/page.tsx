@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageTitle } from "@/components/ui";
+import { br, hoje } from "@/lib/regras/datas";
 import { ixc } from "@/lib/ixc";
 import { usuarioAtual } from "@/lib/servidor/usuario";
 import { NovaNegociacao } from "./nova-negociacao";
@@ -20,10 +20,5 @@ export default async function PaginaNova({ searchParams }: PageProps<"/nova">) {
       .catch(() => null);
     doc = c?.documento ?? "";
   }
-  return (
-    <>
-      <PageTitle titulo="Nova negociação" sub="Busque o cliente no IXC, escolha os débitos e monte a proposta." />
-      <NovaNegociacao key={doc} docInicial={doc} />
-    </>
-  );
+  return <NovaNegociacao key={doc} docInicial={doc} demonstracao={process.env.IXC_MODO !== "real"} dataDemonstracao={br(hoje())} />;
 }
